@@ -1,0 +1,8 @@
+{"data":[
+{"route":"1A","bound":"O","service_type":"1","seq":"1","stop":"AAAA000000000001"},
+{"route":"1A","bound":"O","service_type":"1","seq":"2","stop":"AAAA000000000002"},
+{"route":"1A","bound":"O","service_type":"1","seq":"3","stop":"AAAA000000000003"},
+{"route":"2X","bound":"O","service_type":"1","seq":"1","stop":"AAAA000000000004"},
+{"route":"2X","bound":"O","service_type":"1","seq":"2","stop":"AAAA000000000002"},
+{"route":"2X","bound":"O","service_type":"1","seq":"3","stop":"AAAA000000000004"}
+]}
