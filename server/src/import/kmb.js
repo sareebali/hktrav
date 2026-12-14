@@ -9,6 +9,7 @@ export async function importKmb(pool, fetch = fetchJson) {
     fetch(`${BASE}/stop`),
     fetch(`${BASE}/route-stop/`),
   ])
+  if (!routes.length || !stops.length || !routeStops.length) throw new Error('kmb returned no data')
 
   await transaction(pool, async (conn) => {
     const where = { co: 'KMB' }

@@ -48,3 +48,9 @@ test('leaves citybus rows alone', async () => {
   const [rows] = await pool.query("SELECT stop_id FROM stops WHERE co = 'CTB'")
   expect(rows).toHaveLength(1)
 })
+
+test('refuses to wipe data when a list comes back empty', async () => {
+  await importKmb(pool, stub)
+  await expect(importKmb(pool, async () => ({ data: [] }))).rejects.toThrow('no data')
+  expect(await count('routes')).toBe(2)
+})
