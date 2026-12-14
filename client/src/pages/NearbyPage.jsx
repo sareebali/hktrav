@@ -8,7 +8,7 @@ import Skeleton from '../components/Skeleton.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
-import { groupByRoute, sortCards } from '../lib/nearby.js'
+import { dropRepeats, groupByRoute, sortCards } from '../lib/nearby.js'
 
 const CACHE = 'nearby:v1'
 const PAGE = 20
@@ -98,7 +98,7 @@ export default function NearbyPage() {
       {stops && !cards.length && <EmptyState>No bus stops within 500 m.</EmptyState>}
 
       <ul className="rows">
-        {sortCards(visible, live.byKey, mode).map((card) => (
+        {sortCards(dropRepeats(visible, live.byKey), live.byKey, mode).map((card) => (
           <li key={card.variantKey}>
             <RouteCard
               card={card}

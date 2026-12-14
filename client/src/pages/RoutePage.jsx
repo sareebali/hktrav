@@ -59,10 +59,10 @@ function RouteView() {
 
   return (
     <>
+      <h1 className="route-title">
+        <span className="route-number">{data.route}</span> to {data.destination}
+      </h1>
       <div className="route-header">
-        <h1>
-          <span className="route-number">{data.route}</span> to {data.destination}
-        </h1>
         <div>
           <OperatorBadge operator={data.operator} />
         </div>

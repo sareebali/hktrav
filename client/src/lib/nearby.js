@@ -23,3 +23,26 @@ export function sortCards(cards, etasByKey, mode) {
       (mode === 'soonest' ? next(a) - next(b) : 0) || a.stop.distance - b.stop.distance,
   )
 }
+
+// KMB reports one bus under every service type that shares a stop.
+export function dropRepeats(cards, etasByKey) {
+  const times = (card) =>
+    etasByKey
+      .get(targetKey(card))
+      ?.map((e) => e.eta)
+      .filter(Boolean)
+      .join()
+  const siblings = Map.groupBy(cards, (c) => `${c.co}|${c.route}|${c.bound}|${c.destination}`)
+
+  return cards.filter((card) => {
+    const mine = times(card)
+    if (mine === undefined) return true
+    const group = siblings.get(`${card.co}|${card.route}|${card.bound}|${card.destination}`)
+    return !group.some((other) => {
+      if (other === card) return false
+      const theirs = times(other)
+      if (!theirs) return false
+      return !mine || (mine === theirs && other.serviceType < card.serviceType)
+    })
+  })
+}
