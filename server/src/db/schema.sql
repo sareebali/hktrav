@@ -1,0 +1,55 @@
+CREATE TABLE IF NOT EXISTS routes (
+  co CHAR(3) NOT NULL,
+  route VARCHAR(8) NOT NULL,
+  bound CHAR(1) NOT NULL,
+  service_type TINYINT NOT NULL,
+  orig_en VARCHAR(120),
+  dest_en VARCHAR(120),
+  operator VARCHAR(8) NOT NULL,
+  PRIMARY KEY (co, route, bound, service_type),
+  INDEX (dest_en),
+  INDEX (orig_en)
+);
+
+CREATE TABLE IF NOT EXISTS stops (
+  co CHAR(3) NOT NULL,
+  stop_id VARCHAR(16) NOT NULL,
+  name_en VARCHAR(160),
+  lat DECIMAL(9,6),
+  lng DECIMAL(9,6),
+  PRIMARY KEY (co, stop_id),
+  INDEX (lat, lng)
+);
+
+CREATE TABLE IF NOT EXISTS route_stops (
+  co CHAR(3) NOT NULL,
+  route VARCHAR(8) NOT NULL,
+  bound CHAR(1) NOT NULL,
+  service_type TINYINT NOT NULL,
+  seq SMALLINT NOT NULL,
+  stop_id VARCHAR(16) NOT NULL,
+  fare DECIMAL(5,1) NULL,
+  partner_stop_id VARCHAR(16) NULL,
+  partner_bound CHAR(1) NULL,
+  PRIMARY KEY (co, route, bound, service_type, seq),
+  INDEX (co, stop_id)
+);
+
+CREATE TABLE IF NOT EXISTS timetables (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  co CHAR(3) NOT NULL,
+  route VARCHAR(8) NOT NULL,
+  bound CHAR(1) NOT NULL,
+  service_type TINYINT NOT NULL,
+  day_type ENUM('WD', 'SAT', 'SUN') NOT NULL,
+  start_time CHAR(5) NOT NULL,
+  end_time CHAR(5) NULL,
+  headway_min SMALLINT NULL,
+  INDEX (co, route, bound, service_type)
+);
+
+CREATE TABLE IF NOT EXISTS import_runs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  finished_at DATETIME,
+  counts JSON
+);

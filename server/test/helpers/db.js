@@ -1,0 +1,21 @@
+import { migrate } from '../../src/db/migrate.js'
+import { createPool } from '../../src/db/pool.js'
+
+const base = process.env.DATABASE_URL || 'mysql://root:dev@localhost:3306/hktrav'
+const url = new URL(base)
+url.pathname = '/hktrav_test'
+
+export async function testPool() {
+  const admin = createPool(base)
+  await admin.query('CREATE DATABASE IF NOT EXISTS hktrav_test')
+  await admin.end()
+  const pool = createPool(url.href)
+  await migrate(pool)
+  return pool
+}
+
+export async function truncateAll(pool) {
+  for (const table of ['routes', 'stops', 'route_stops', 'timetables', 'import_runs']) {
+    await pool.query(`TRUNCATE TABLE ${table}`)
+  }
+}
