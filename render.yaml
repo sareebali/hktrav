@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: hktrav-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --workspace server --include-workspace-root
+    startCommand: node server/src/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL
+        value: 'true'
+      - key: CORS_ORIGIN
+        sync: false
