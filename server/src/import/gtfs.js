@@ -113,11 +113,12 @@ async function apply(pool, gtfs, fares) {
         [updates.slice(i, i + 1000)],
       )
     }
-    for (const [key, match] of matches) {
-      const [co, route, bound, serviceType] = key.split('|')
+    // One update per operator label: thousands of round trips would outlast the transaction.
+    const labels = Map.groupBy(matches, ([, match]) => byId.get(match).agency)
+    for (const [operator, list] of labels) {
       await conn.query(
-        'UPDATE routes SET operator = ? WHERE co = ? AND route = ? AND bound = ? AND service_type = ?',
-        [byId.get(match).agency, co, route, bound, serviceType],
+        'UPDATE routes SET operator = ? WHERE (co, route, bound, service_type) IN (?)',
+        [operator, list.map(([key]) => key.split('|'))],
       )
     }
   })
