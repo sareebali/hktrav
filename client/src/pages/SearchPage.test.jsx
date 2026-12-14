@@ -1,0 +1,98 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router'
+import { expect, test, vi } from 'vitest'
+import SearchPage from './SearchPage.jsx'
+
+const route = (name, destination) => ({
+  co: 'KMB',
+  route: name,
+  bound: 'O',
+  serviceType: 1,
+  origin: 'SAU MAU PING',
+  destination,
+  operator: 'KMB',
+})
+const cache = (list) =>
+  localStorage.setItem('routes:v2', JSON.stringify({ at: Date.now(), routes: list }))
+
+function Where() {
+  const { pathname, search } = useLocation()
+  return <output>{pathname + search}</output>
+}
+const show = () =>
+  render(
+    <MemoryRouter initialEntries={['/search']}>
+      <SearchPage />
+      <Where />
+    </MemoryRouter>,
+  )
+const type = (value) => fireEvent.change(screen.getByRole('combobox'), { target: { value } })
+const server = (body) => vi.stubGlobal('fetch', async () => Response.json(body))
+
+test('shows cached route numbers before the server answers', () => {
+  cache([route('1A', 'STAR FERRY'), route('2', 'SO UK')])
+  vi.stubGlobal('fetch', () => new Promise(() => {}))
+  show()
+  type('1a')
+  expect(screen.getByRole('option', { name: /1A/ })).toHaveTextContent('SAU MAU PING → STAR FERRY')
+  expect(screen.getAllByRole('option')).toHaveLength(1)
+})
+
+test('adds destination and stop matches from the server', async () => {
+  cache([])
+  server({
+    routes: [route('1A', 'STAR FERRY')],
+    stops: [{ co: 'KMB', stopId: 'S', name: 'STAR FERRY PIER', lat: 22.2938, lng: 114.1687 }],
+  })
+  show()
+  type('star')
+  expect(await screen.findByRole('option', { name: /STAR FERRY PIER/ })).toHaveAttribute(
+    'href',
+    '/?lat=22.2938&lng=114.1687&name=STAR+FERRY+PIER',
+  )
+  expect(screen.getByRole('option', { name: /1A/ })).toBeInTheDocument()
+})
+
+test('opens a route and remembers it', async () => {
+  cache([route('1A', 'STAR FERRY')])
+  server({ routes: [], stops: [] })
+  const view = show()
+  type('1a')
+  fireEvent.click(screen.getByRole('option'))
+  expect(screen.getByRole('status', { name: '' })).toHaveTextContent('/route/KMB/1A/O/1')
+  view.unmount()
+  show()
+  expect(screen.getByRole('heading', { name: 'Recent' })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: /1A/ })).toBeInTheDocument()
+})
+
+test('opens results from the keyboard', () => {
+  cache([route('1', 'STAR FERRY'), route('1A', 'STAR FERRY')])
+  server({ routes: [], stops: [] })
+  show()
+  type('1')
+  const input = screen.getByRole('combobox')
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+  expect(screen.getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true')
+  fireEvent.keyDown(input, { key: 'ArrowUp' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(screen.getByRole('status', { name: '' })).toHaveTextContent('/route/KMB/1/O/1')
+})
+
+test('says when nothing matches', async () => {
+  cache([])
+  server({ routes: [], stops: [] })
+  show()
+  type('zzz')
+  expect(await screen.findByText('No routes or stops match “zzz”.')).toBeInTheDocument()
+})
+
+test('offers retry when the server fails and nothing is cached', async () => {
+  cache([])
+  vi.stubGlobal('fetch', async () => Response.json({ error: 'x' }, { status: 500 }))
+  show()
+  type('star')
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByText(/No routes or stops/)).not.toBeInTheDocument())
+})

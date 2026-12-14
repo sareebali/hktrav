@@ -1,0 +1,24 @@
+import { useEffect, useState } from 'react'
+import { apiGet } from '../api/client.js'
+
+const KEY = 'routes:v2'
+const DAY = 24 * 60 * 60 * 1000
+
+export function useRouteList() {
+  const [cache, setCache] = useState(() => JSON.parse(localStorage.getItem(KEY)))
+
+  useEffect(() => {
+    if (cache && Date.now() - cache.at < DAY) return
+    apiGet('/api/routes').then(
+      (routes) => {
+        const next = { at: Date.now(), routes }
+        localStorage.setItem(KEY, JSON.stringify(next))
+        setCache(next)
+      },
+      // Server search still works without the local list.
+      () => {},
+    )
+  }, [cache])
+
+  return cache?.routes ?? []
+}
