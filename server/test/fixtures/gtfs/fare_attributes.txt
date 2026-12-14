@@ -1,0 +1,7 @@
+fare_id,price,currency_type,payment_method,transfers,agency_id
+1001-1-1-2,6.7,HKD,0,0,KMB
+1001-1-1-4,6.7,HKD,0,0,KMB
+1001-1-2-3,5.9,HKD,0,0,KMB
+1001-1-3-4,5.1,HKD,0,0,KMB
+1006-1-1-2,11.8,HKD,0,0,KMB+CTB
+2000-1-1-2,99,HKD,0,0,NLB

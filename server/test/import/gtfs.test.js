@@ -1,0 +1,90 @@
+import { createWriteStream, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { fileURLToPath } from 'node:url'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import yazl from 'yazl'
+import { importGtfs } from '../../src/import/gtfs.js'
+import { testPool, truncateAll } from '../helpers/db.js'
+
+const fixtures = fileURLToPath(new URL('../fixtures/gtfs/', import.meta.url))
+const dir = mkdtempSync(join(tmpdir(), 'gtfs-'))
+const zipPath = join(dir, 'gtfs.zip')
+
+const pool = await testPool()
+let result
+
+async function seed(route, stops) {
+  await pool.query(
+    "INSERT INTO routes (co, route, bound, service_type, operator) VALUES ('KMB', ?, 'O', 1, 'KMB')",
+    [route],
+  )
+  for (const [i, [id, lat, lng]] of stops.entries()) {
+    await pool.query('INSERT IGNORE INTO stops (co, stop_id, lat, lng) VALUES (?, ?, ?, ?)', [
+      'KMB',
+      id,
+      lat,
+      lng,
+    ])
+    await pool.query(
+      "INSERT INTO route_stops (co, route, bound, service_type, seq, stop_id) VALUES ('KMB', ?, 'O', 1, ?, ?)",
+      [route, i + 1, id],
+    )
+  }
+}
+
+beforeAll(async () => {
+  const zip = new yazl.ZipFile()
+  for (const name of readdirSync(fixtures)) zip.addFile(join(fixtures, name), name)
+  zip.end()
+  await pipeline(zip.outputStream, createWriteStream(zipPath))
+
+  await truncateAll(pool)
+  await seed('1A', [
+    ['S1', 22.3201, 114.2301],
+    ['S2', 22.31, 114.2],
+    ['S3', 22.2939, 114.1687],
+  ])
+  await seed('102', [
+    ['J1', 22.279, 114.229],
+    ['J2', 22.337, 114.14],
+  ])
+  await seed('9', [
+    ['U1', 22.5, 114.1],
+    ['U2', 22.51, 114.11],
+  ])
+  result = await importGtfs(pool, zipPath)
+})
+
+afterAll(async () => {
+  rmSync(dir, { recursive: true })
+  await pool.end()
+})
+
+const fares = async (route) => {
+  const [rows] = await pool.query('SELECT fare FROM route_stops WHERE route = ? ORDER BY seq', [
+    route,
+  ])
+  return rows.map((r) => r.fare)
+}
+
+const operator = async (route) => {
+  const [[row]] = await pool.query('SELECT operator FROM routes WHERE route = ?', [route])
+  return row.operator
+}
+
+test('sets boarding fares, leaving the last stop empty', async () => {
+  expect(await fares('1A')).toEqual([6.7, 5.1, null])
+  expect(await fares('102')).toEqual([11.8, null])
+})
+
+test('leaves an unmatched variant without fares', async () => {
+  expect(await fares('9')).toEqual([null, null])
+  expect(result).toEqual({ matched: 2, unmatched: 1 })
+})
+
+test('takes the operator label from the matched agency', async () => {
+  expect(await operator('102')).toBe('KMB+CTB')
+  expect(await operator('1A')).toBe('KMB')
+})

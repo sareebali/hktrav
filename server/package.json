@@ -6,7 +6,8 @@
     "dev": "node --env-file-if-exists=../.env --watch src/index.js",
     "start": "node src/index.js",
     "test": "vitest run --no-file-parallelism",
-    "db:migrate": "node --env-file-if-exists=../.env src/db/migrate.js"
+    "db:migrate": "node --env-file-if-exists=../.env src/db/migrate.js",
+    "import": "node --env-file-if-exists=../.env src/import/run.js"
   },
   "dependencies": {
     "cors": "^2.8.6",

@@ -1,0 +1,7 @@
+stop_id,stop_name,stop_lat,stop_lon,zone_id,location_type,stop_timezone
+1,"[KMB] SAU MAU PING",22.3201,114.2301,1,0,Asia/Hong_Kong
+2,"[KMB] MIDDLE, ROAD",22.3100,114.2000,2,0,Asia/Hong_Kong
+3,"[KMB] STAR FERRY",22.2939,114.1687,3,0,Asia/Hong_Kong
+4,"[KMB+CTB] SHAU KEI WAN",22.2790,114.2290,4,0,Asia/Hong_Kong
+5,"[KMB+CTB] MEI FOO",22.3370,114.1400,5,0,Asia/Hong_Kong
+6,"[LWB] NOT SERVED",22.3150,114.2150,6,0,Asia/Hong_Kong
