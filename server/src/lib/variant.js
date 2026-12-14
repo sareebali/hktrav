@@ -1,0 +1,18 @@
+export const variantColumns = `r.co, r.route, r.bound, r.service_type AS serviceType,
+  r.orig_en AS origin, r.dest_en AS destination, r.operator`
+
+const parts = (route) => route.match(/^(\D*)(\d*)(.*)$/).slice(1)
+
+// Plain numbers first (1, 1A, 2, 10), then lettered series (A41, N8).
+export function compareVariants(a, b) {
+  const [aPrefix, aNum, aSuffix] = parts(a.route)
+  const [bPrefix, bNum, bSuffix] = parts(b.route)
+  return (
+    aPrefix.localeCompare(bPrefix) ||
+    aNum - bNum ||
+    aSuffix.localeCompare(bSuffix) ||
+    b.co.localeCompare(a.co) ||
+    a.bound.localeCompare(b.bound) ||
+    a.serviceType - b.serviceType
+  )
+}
