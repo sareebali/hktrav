@@ -105,3 +105,16 @@ test('offers the other direction and special departures', async () => {
     '/route/KMB/1A/O/2',
   )
 })
+
+test('saves the open stop', async () => {
+  serve()
+  show('?stop=2')
+  await expanded(2)
+  const star = screen.getByRole('button', { name: 'Save' })
+  expect(star).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.click(star)
+  expect(screen.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true')
+  expect(JSON.parse(localStorage.getItem('favourites:v1'))).toMatchObject([
+    { id: 'KMB|1A|O|1|S2', stopName: 'STOP 2', seq: 2, destination: 'STAR FERRY' },
+  ])
+})

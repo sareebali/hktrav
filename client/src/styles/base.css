@@ -432,3 +432,10 @@ input {
   stroke: #ffffff;
   fill: #a3105f;
 }
+
+.star {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: var(--space-1);
+  vertical-align: -0.15em;
+}

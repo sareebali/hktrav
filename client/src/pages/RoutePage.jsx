@@ -32,7 +32,15 @@ function RouteView() {
   if (!data) return <Skeleton rows={6} />
 
   const { stops } = data
-  const variant = { co: data.co, route: data.route, bound: data.bound, serviceType: data.serviceType }
+  const { co: operatorCo, destination, operator } = data
+  const variant = {
+    co: operatorCo,
+    route: data.route,
+    bound: data.bound,
+    serviceType: data.serviceType,
+    destination,
+    operator,
+  }
   const fromLink = stops.some((s) => s.seq === asked) ? asked : null
   // Wait for the location before choosing, so the open stop doesn't jump.
   const expanded =

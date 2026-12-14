@@ -1,12 +1,19 @@
 import { useEffect, useRef } from 'react'
 import { formatClock, targetKey } from '../api/eta.js'
+import { useFavourites } from '../hooks/useFavourites.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { Countdown } from './Countdown.jsx'
+import Star from './Star.jsx'
 
 function StopDetail({ variant, stop }) {
   const target = { ...variant, stopId: stop.stopId, seq: stop.seq }
   const live = useLiveEtas([target])
   const etas = live.byKey.get(targetKey(target))
+  const favourites = useFavourites()
+  const id = targetKey(target)
+  const saved = favourites.has(id)
+  const toggle = () =>
+    saved ? favourites.remove(id) : favourites.add({ ...target, id, stopName: stop.name })
 
   return (
     <div className="stop-body">
@@ -30,8 +37,12 @@ function StopDetail({ variant, stop }) {
         </button>
       )}
       <p>{stop.fare === null ? 'Fare not available' : `Fare from here $${stop.fare.toFixed(1)}`}</p>
-      {stop.lat !== null && (
-        <div className="route-actions">
+      <div className="route-actions">
+        <button type="button" className="button" aria-pressed={saved} onClick={toggle}>
+          <Star filled={saved} />
+          {saved ? 'Saved' : 'Save'}
+        </button>
+        {stop.lat !== null && (
           <a
             className="button"
             href={`https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}&travelmode=walking`}
@@ -40,8 +51,8 @@ function StopDetail({ variant, stop }) {
           >
             Walk here
           </a>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }
