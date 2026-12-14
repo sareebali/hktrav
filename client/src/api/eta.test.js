@@ -1,0 +1,111 @@
+import { expect, test, vi } from 'vitest'
+import { etaUrl, fetchStopEtas, formatClock, formatEta, normaliseEtas, targetKey } from './eta.js'
+
+const entry = (over) => ({
+  route: '1A',
+  dir: 'O',
+  seq: 1,
+  service_type: 1,
+  dest_en: 'STAR FERRY',
+  eta_seq: 1,
+  eta: '2026-12-13T19:10:00+08:00',
+  rmk_en: '',
+  ...over,
+})
+
+test('builds the operator eta urls', () => {
+  expect(etaUrl({ co: 'KMB', stopId: 'ABC', route: '1A', serviceType: 1 })).toBe(
+    'https://data.etabus.gov.hk/v1/transport/kmb/eta/ABC/1A/1',
+  )
+  expect(etaUrl({ co: 'CTB', stopId: '001027', route: '1', serviceType: 1 })).toBe(
+    'https://rt.data.gov.hk/v2/transport/citybus/eta/ctb/001027/1',
+  )
+})
+
+test('keeps only the requested direction', () => {
+  const json = { data: [entry({ dir: 'O' }), entry({ dir: 'I', eta: null, rmk_en: 'x' })] }
+  expect(normaliseEtas('CTB', json, 'I')).toEqual([
+    {
+      co: 'CTB',
+      route: '1A',
+      bound: 'I',
+      seq: 1,
+      destination: 'STAR FERRY',
+      etaSeq: 1,
+      eta: null,
+      remark: 'x',
+    },
+  ])
+})
+
+const now = Date.parse('2026-12-13T19:00:00+08:00')
+const at = (seconds) => ({ eta: new Date(now + seconds * 1000).toISOString(), remark: '' })
+
+test('formats a countdown', () => {
+  expect(formatEta(at(90), now)).toEqual({ label: '2 min', minutes: 2 })
+  expect(formatEta(at(-30), now)).toEqual({ label: 'Now', minutes: 0 })
+})
+
+test('explains a missing time', () => {
+  expect(formatEta({ eta: null, remark: 'Final bus has departed' }, now)).toEqual({
+    label: 'Final bus has departed',
+    minutes: null,
+  })
+  expect(formatEta({ eta: null, remark: '' }, now).label).toBe('No buses scheduled')
+  expect(formatEta(undefined, now).label).toBe('No buses scheduled')
+})
+
+test('shows clock times in Hong Kong regardless of device zone', () => {
+  vi.stubEnv('TZ', 'America/New_York')
+  expect(formatClock('2026-12-13T19:10:00+08:00')).toBe('19:10')
+  vi.unstubAllEnvs()
+})
+
+const target = (over) => ({
+  co: 'KMB',
+  stopId: 'S',
+  route: '1A',
+  bound: 'O',
+  serviceType: 1,
+  ...over,
+})
+
+test('uses one stop call for every KMB route there', async () => {
+  const fetch = vi.fn(async () =>
+    Response.json({
+      data: [
+        entry({ eta_seq: 2, eta: '2026-12-13T19:20:00+08:00' }),
+        entry({}),
+        entry({ service_type: 2 }),
+        entry({ route: '2' }),
+      ],
+    }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const targets = [target({}), target({ route: '2' })]
+  const byKey = await fetchStopEtas('KMB', 'S', targets)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch.mock.calls[0][0]).toBe('https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/S')
+  expect(byKey.get(targetKey(targets[0])).map((e) => e.etaSeq)).toEqual([1, 2])
+  expect(byKey.get(targetKey(targets[1]))).toHaveLength(1)
+})
+
+test('calls Citybus once per route and survives one failing', async () => {
+  vi.stubGlobal('fetch', async (url) => {
+    if (url.endsWith('/2')) throw new Error('down')
+    return Response.json({ data: [entry({ route: '1' })] })
+  })
+  const targets = [target({ co: 'CTB', route: '1' }), target({ co: 'CTB', route: '2' })]
+  const byKey = await fetchStopEtas('CTB', 'S', targets)
+  expect(byKey.get(targetKey(targets[0]))).toHaveLength(1)
+  expect(byKey.has(targetKey(targets[1]))).toBe(false)
+})
+
+test('prefers the entry for this stop position on a loop route', async () => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ data: [entry({ seq: 1 }), entry({ seq: 9 })] }),
+  )
+  const loop = target({ seq: 9 })
+  const byKey = await fetchStopEtas('KMB', 'S', [loop])
+  expect(byKey.get(targetKey(loop)).map((e) => e.seq)).toEqual([9])
+})

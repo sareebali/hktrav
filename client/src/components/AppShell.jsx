@@ -1,0 +1,25 @@
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+
+export default function AppShell() {
+  const { pathname } = useLocation()
+  return (
+    <div className="shell">
+      {pathname !== '/search' && (
+        <header className="topbar">
+          <Link to="/search" className="search-trigger">
+            Search route, place or stop
+          </Link>
+        </header>
+      )}
+      <main>
+        <Outlet />
+      </main>
+      <nav className="tabs" aria-label="Main">
+        <NavLink to="/" end>
+          Nearby
+        </NavLink>
+        <NavLink to="/saved">Saved</NavLink>
+      </nav>
+    </div>
+  )
+}
