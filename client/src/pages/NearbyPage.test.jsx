@@ -1,0 +1,117 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { expect, test, vi } from 'vitest'
+import NearbyPage from './NearbyPage.jsx'
+
+const geolocation = (impl) =>
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: { getCurrentPosition: impl },
+  })
+const located = () =>
+  geolocation((ok) => ok({ coords: { latitude: 22.3, longitude: 114.17 } }))
+
+const stops = (n) =>
+  Array.from({ length: n }, (_, i) => ({
+    co: 'KMB',
+    stopId: `S${i}`,
+    name: `STOP ${i}`,
+    distance: 120 + i,
+    routes: [
+      {
+        co: 'KMB',
+        route: `${i + 1}`,
+        bound: 'O',
+        serviceType: 1,
+        destination: `END ${i}`,
+        operator: 'KMB',
+        seq: 1,
+      },
+    ],
+  }))
+
+function api(list) {
+  const fetch = vi.fn(async (url) => {
+    if (url.startsWith('/api/stops/nearby')) return Response.json(list)
+    const n = Number(url.split('/S')[1]) + 1
+    const eta = new Date(Date.now() + 3 * 60000).toISOString()
+    return Response.json({
+      data: [{ route: `${n}`, dir: 'O', service_type: 1, seq: 1, eta_seq: 1, eta }],
+    })
+  })
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
+const show = (url = '/') =>
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <NearbyPage />
+    </MemoryRouter>,
+  )
+
+test('offers search when location is denied', () => {
+  geolocation((ok, fail) => fail({ code: 1 }))
+  api([])
+  show()
+  expect(screen.getByRole('link', { name: 'Search a place or stop' })).toHaveAttribute(
+    'href',
+    '/search',
+  )
+  expect(screen.getByRole('button', { name: 'Use my location' })).toBeInTheDocument()
+})
+
+test('gives up after 10 seconds if location never answers', () => {
+  vi.useFakeTimers()
+  geolocation(() => {})
+  api([])
+  show()
+  act(() => vi.advanceTimersByTime(10000))
+  expect(screen.getByRole('link', { name: 'Search a place or stop' })).toBeInTheDocument()
+})
+
+test('shows cards with walking distance, countdown and a focused route link', async () => {
+  located()
+  api(stops(1))
+  show()
+  expect(await screen.findByText('120 m walk')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /to END 0/ })).toHaveAttribute(
+    'href',
+    '/route/KMB/1/O/1?stop=1',
+  )
+  await waitFor(() => expect(screen.getByRole('link')).toHaveTextContent('3 min'))
+})
+
+test('fetches times for the first 20 cards only, then more on request', async () => {
+  located()
+  const fetch = api(stops(25))
+  show()
+  const etaCalls = () => fetch.mock.calls.filter(([url]) => url.includes('stop-eta')).length
+  await waitFor(() => expect(etaCalls()).toBe(20))
+  expect(screen.getAllByRole('link')).toHaveLength(20)
+  fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+  expect(screen.getAllByRole('link')).toHaveLength(25)
+})
+
+test('centres on a chosen stop without asking for location', async () => {
+  const ask = vi.fn()
+  geolocation(ask)
+  const fetch = api(stops(1))
+  show('/?lat=22.2938&lng=114.1687&name=STAR%20FERRY')
+  expect(await screen.findByText('120 m walk')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Near STAR FERRY' })).toBeInTheDocument()
+  expect(fetch.mock.calls[0][0]).toBe('/api/stops/nearby?lat=22.2938&lng=114.1687')
+  expect(ask).not.toHaveBeenCalled()
+})
+
+test('shows the last results while the service is unreachable', async () => {
+  located()
+  localStorage.setItem('nearby:v1', JSON.stringify({ at: Date.now(), stops: stops(1) }))
+  vi.stubGlobal('fetch', async () => {
+    throw new Error('offline')
+  })
+  show()
+  expect(screen.getByText('120 m walk')).toBeInTheDocument()
+  expect(screen.getByText(/Saved results from \d\d:\d\d/)).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
+})
