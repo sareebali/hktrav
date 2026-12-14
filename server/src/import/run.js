@@ -10,10 +10,11 @@ const pool = createPool(process.env.DATABASE_URL, process.env.DB_SSL === 'true')
 const counts = {}
 try {
   await migrate(pool)
-  // One operator being down must not stop the other from refreshing.
+  // One operator being down must not stop the other from refreshing. Citybus goes first:
+  // it takes minutes, and KMB fares are blank from its import until the GTFS step.
   for (const [name, run] of [
-    ['kmb', () => importKmb(pool)],
     ['ctb', () => importCtb(pool)],
+    ['kmb', () => importKmb(pool)],
     ['gtfs', () => importGtfs(pool, GTFS_URL)],
   ]) {
     try {

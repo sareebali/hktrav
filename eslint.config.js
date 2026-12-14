@@ -4,7 +4,7 @@ import react from 'eslint-plugin-react'
 import globals from 'globals'
 
 export default [
-  { ignores: ['**/dist/**', '.claude/**', '.superpowers/**'] },
+  { ignores: ['**/dist/**', '**/.*/**'] },
   js.configs.recommended,
   {
     files: ['**/*.{js,jsx}'],

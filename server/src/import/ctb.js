@@ -28,8 +28,10 @@ export async function importCtb(pool, fetch = fetchJson, { concurrency = 5 } = {
     ),
   )
 
+  if (!routeStops.length) throw new Error('citybus returned no route stops')
+
   const stops = []
-  let failedStops = 0
+  const failed = []
   await Promise.all(
     [...new Set(routeStops.map((s) => s.stop_id))].map((id) =>
       limit(async () => {
@@ -39,7 +41,7 @@ export async function importCtb(pool, fetch = fetchJson, { concurrency = 5 } = {
           stops.push({ co: 'CTB', stop_id: id, name_en: data.name_en, lat: data.lat, lng: data.long })
         } catch (err) {
           console.warn(err.message)
-          failedStops++
+          failed.push(id)
         }
       }),
     ),
@@ -56,6 +58,14 @@ export async function importCtb(pool, fetch = fetchJson, { concurrency = 5 } = {
       'dest_en',
       'operator',
     ])
+    // A stop that failed today keeps what was known about it.
+    if (failed.length) {
+      const [kept] = await conn.query(
+        "SELECT co, stop_id, name_en, lat, lng FROM stops WHERE co = 'CTB' AND stop_id IN (?)",
+        [failed],
+      )
+      stops.push(...kept)
+    }
     await replaceRows(conn, 'stops', where, stops, ['co', 'stop_id', 'name_en', 'lat', 'lng'])
     await replaceRows(conn, 'route_stops', where, routeStops, [
       'co',
@@ -66,5 +76,10 @@ export async function importCtb(pool, fetch = fetchJson, { concurrency = 5 } = {
       'stop_id',
     ])
   })
-  return { routes: routes.length, stops: stops.length, routeStops: routeStops.length, failedStops }
+  return {
+    routes: routes.length,
+    stops: stops.length,
+    routeStops: routeStops.length,
+    failedStops: failed.length,
+  }
 }

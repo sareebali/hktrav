@@ -5,6 +5,7 @@ import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import RouteCard from '../components/RouteCard.jsx'
 import Skeleton from '../components/Skeleton.jsx'
+import StaleNotice from '../components/StaleNotice.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
@@ -97,6 +98,7 @@ export default function NearbyPage() {
       {!stops && (geo.loading || nearby.loading) && <Skeleton />}
       {stops && !cards.length && <EmptyState>No bus stops within 500 m.</EmptyState>}
 
+      <StaleNotice live={live} />
       <ul className="rows">
         {sortCards(dropRepeats(visible, live.byKey), live.byKey, mode).map((card) => (
           <li key={card.variantKey}>

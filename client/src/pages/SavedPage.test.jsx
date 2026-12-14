@@ -47,3 +47,18 @@ test('counts down from the operator alone, and can reorder and remove', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Remove route 2' }))
   expect(links()).toEqual(['/route/KMB/1/O/1?stop=4'])
 })
+
+test('says how old the times are when they stop updating', async () => {
+  localStorage.setItem('favourites:v1', JSON.stringify([saved('1')]))
+  const eta = new Date(Date.now() + 4 * 60000).toISOString()
+  const fetch = vi.fn(async () =>
+    Response.json({ data: [{ route: '1', dir: 'O', service_type: 1, seq: 4, eta_seq: 1, eta }] }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  show()
+  expect(await screen.findByText('min')).toBeInTheDocument()
+  expect(screen.queryByText(/Couldn’t update/)).not.toBeInTheDocument()
+  fetch.mockRejectedValue(new Error('offline'))
+  window.dispatchEvent(new Event('online'))
+  expect(await screen.findByText(/Couldn’t update\. Times from \d\d:\d\d\./)).toBeInTheDocument()
+})

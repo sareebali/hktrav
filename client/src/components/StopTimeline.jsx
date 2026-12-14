@@ -3,6 +3,7 @@ import { formatClock, targetKey } from '../api/eta.js'
 import { useFavourites } from '../hooks/useFavourites.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { Countdown } from './Countdown.jsx'
+import StaleNotice from './StaleNotice.jsx'
 import Star from './Star.jsx'
 
 function StopDetail({ variant, stop }) {
@@ -31,6 +32,7 @@ function StopDetail({ variant, stop }) {
           </span>
         )}
       </div>
+      <StaleNotice live={live} />
       {live.error && (
         <button type="button" className="button" onClick={live.refresh}>
           Retry

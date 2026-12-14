@@ -1,6 +1,7 @@
 import { targetKey } from '../api/eta.js'
 import EmptyState from '../components/EmptyState.jsx'
 import RouteCard from '../components/RouteCard.jsx'
+import StaleNotice from '../components/StaleNotice.jsx'
 import Star from '../components/Star.jsx'
 import { useFavourites } from '../hooks/useFavourites.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
@@ -21,6 +22,7 @@ export default function SavedPage() {
           </span>
         </EmptyState>
       )}
+      <StaleNotice live={live} />
       <ul className="rows">
         {items.map((item, i) => (
           <li key={item.id}>

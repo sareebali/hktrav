@@ -53,3 +53,22 @@ test('refuses to wipe data when the route list is empty', async () => {
   const [rows] = await pool.query('SELECT route FROM routes')
   expect(rows).toHaveLength(3)
 })
+
+test('keeps the earlier details of a stop that fails to download', async () => {
+  await importCtb(pool, stub)
+  const flaky = async (url) => {
+    if (url.endsWith('/stop/001001')) throw new Error('timeout')
+    return stub(url)
+  }
+  await importCtb(pool, flaky)
+  const [rows] = await pool.query("SELECT name_en FROM stops WHERE stop_id = '001001'")
+  expect(rows).toEqual([{ name_en: 'Macao Ferry' }])
+})
+
+test('refuses to wipe data when every direction comes back empty', async () => {
+  await importCtb(pool, stub)
+  const empty = async (url) => (url.includes('/route-stop/') ? { data: [] } : stub(url))
+  await expect(importCtb(pool, empty)).rejects.toThrow('no route stops')
+  const [rows] = await pool.query('SELECT route FROM routes')
+  expect(rows).toHaveLength(3)
+})
