@@ -1,0 +1,110 @@
+import { lazy, Suspense, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
+import ErrorState from '../components/ErrorState.jsx'
+import OperatorBadge from '../components/OperatorBadge.jsx'
+import Sheet from '../components/Sheet.jsx'
+import Skeleton from '../components/Skeleton.jsx'
+import StopTimeline from '../components/StopTimeline.jsx'
+import { useApi } from '../hooks/useApi.js'
+import { useGeolocation } from '../hooks/useGeolocation.js'
+import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import { nearestStop } from '../lib/nearestStop.js'
+
+const RouteMap = lazy(() => import('../components/RouteMap.jsx'))
+
+const link = (v) => `/route/${v.co}/${v.route}/${v.bound}/${v.serviceType}`
+
+function RouteView() {
+  const { co, route, bound, serviceType } = useParams()
+  const [params] = useSearchParams()
+  const asked = Number(params.get('stop'))
+  const detail = useApi(`/api/routes/${co}/${route}/${bound}/${serviceType}`)
+  const list = useApi(`/api/routes/${co}/${route}`)
+  const geo = useGeolocation({ enabled: !asked })
+  const desktop = useMediaQuery('(min-width: 1024px)')
+  const [tapped, setTapped] = useState(null)
+  const [mapOpen, setMapOpen] = useState(false)
+
+  if (detail.error) {
+    return <ErrorState message="Couldn’t load this route." onRetry={detail.retry} />
+  }
+  const data = detail.data
+  if (!data) return <Skeleton rows={6} />
+
+  const { stops } = data
+  const variant = { co: data.co, route: data.route, bound: data.bound, serviceType: data.serviceType }
+  const fromLink = stops.some((s) => s.seq === asked) ? asked : null
+  // Wait for the location before choosing, so the open stop doesn't jump.
+  const expanded =
+    tapped ?? fromLink ?? (geo.loading ? null : (nearestStop(stops, geo.coords) ?? stops[0]?.seq))
+
+  const variants = list.data?.variants ?? []
+  const others = variants.filter((v) => v.bound !== data.bound)
+  const reverse = others.find((v) => v.serviceType === data.serviceType) ?? others[0]
+  const sameWay = variants.filter((v) => v.bound === data.bound)
+
+  const map = (
+    <Suspense fallback={<Skeleton rows={1} />}>
+      <RouteMap stops={stops} focused={expanded} />
+    </Suspense>
+  )
+
+  return (
+    <>
+      <div className="route-header">
+        <h1>
+          <span className="route-number">{data.route}</span> to {data.destination}
+        </h1>
+        <div>
+          <OperatorBadge operator={data.operator} />
+        </div>
+        <div className="route-actions">
+          {reverse && (
+            <Link className="button" to={link(reverse)} replace>
+              <span aria-hidden="true">⇄&nbsp;</span>To {data.origin}
+            </Link>
+          )}
+          {!desktop && (
+            <button type="button" className="button" onClick={() => setMapOpen(true)}>
+              Map
+            </button>
+          )}
+        </div>
+        {sameWay.length > 1 && (
+          <nav className="segmented" aria-label="Variants">
+            {sameWay.map((v) => (
+              <Link
+                key={v.serviceType}
+                to={link(v)}
+                replace
+                aria-current={v.serviceType === data.serviceType ? 'page' : undefined}
+              >
+                {v.serviceType === 1 ? 'Regular' : `Special ${v.serviceType}`}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </div>
+
+      {desktop && map}
+      {!desktop && mapOpen && (
+        <Sheet label="Route map" onClose={() => setMapOpen(false)}>
+          {map}
+        </Sheet>
+      )}
+
+      <StopTimeline
+        variant={variant}
+        stops={stops}
+        expanded={expanded}
+        onExpand={setTapped}
+      />
+    </>
+  )
+}
+
+// Keyed so that switching direction starts from a clean slate.
+export default function RoutePage() {
+  const { co, route, bound, serviceType } = useParams()
+  return <RouteView key={`${co}|${route}|${bound}|${serviceType}`} />
+}

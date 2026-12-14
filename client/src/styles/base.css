@@ -417,3 +417,18 @@ input {
     transition: none !important;
   }
 }
+
+.route-line {
+  stroke: var(--accent);
+}
+
+.stop-dot {
+  stroke: #0b1f33;
+  fill: #ffffff;
+  fill-opacity: 1;
+}
+
+.stop-dot-focused {
+  stroke: #ffffff;
+  fill: #a3105f;
+}
