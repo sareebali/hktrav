@@ -1,6 +1,14 @@
+import express from 'express'
 import { createApp } from './app.js'
 import { createPool } from './db/pool.js'
 
-const port = process.env.PORT || 3001
 const db = createPool(process.env.DATABASE_URL, process.env.DB_SSL === 'true')
-createApp({ db }).listen(port, () => console.log(`api listening on ${port}`))
+// Vercel looks for an express app exported from the entry file.
+const app = express().use(createApp({ db }))
+
+if (!process.env.VERCEL) {
+  const port = process.env.PORT || 3001
+  app.listen(port, () => console.log(`api listening on ${port}`))
+}
+
+export default app

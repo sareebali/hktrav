@@ -8,5 +8,6 @@ export function createPool(url, ssl) {
     ssl: ssl ? { minVersion: 'TLSv1.2', rejectUnauthorized: true } : undefined,
     allowPublicKeyRetrieval: !ssl && local,
     decimalNumbers: true,
+    enableKeepAlive: true,
   })
 }

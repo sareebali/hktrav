@@ -38,14 +38,15 @@ All services have free tiers. Check their current terms when you sign up.
    editor. The connection URL is `mysql://USER:PASSWORD@HOST:4000/hktrav`.
 2. **Data:** add the URL as the `DATABASE_URL` repository secret on GitHub, then run the
    "Import data" workflow once from the Actions tab.
-3. **API:** in Render, choose New, then Blueprint, and pick this repository. Set `DATABASE_URL` and
-   `CORS_ORIGIN` (the site's address, without a trailing slash). Use a region close to the database.
+3. **API:** in Vercel, choose Add New, then Project, and import this repository. Set the root
+   directory to `server`, and add `DATABASE_URL`, `DB_SSL` (`true`) and `CORS_ORIGIN` (the site's
+   address, without a trailing slash). Under Settings, then Functions, choose the Singapore region
+   to sit next to the database.
 4. **Site:** in Cloudflare Pages, connect this repository with root directory `client`, build
-   command `npm run build`, output directory `dist`, and variables `VITE_API_URL` (the Render
+   command `npm run build`, output directory `dist`, and variables `VITE_API_URL` (the Vercel
    address, without a trailing slash) and `NODE_VERSION=24`.
 
-The free Render service sleeps when idle, so the first request after a quiet spell takes up to a
-minute. GitHub pauses scheduled workflows after 60 days without repository activity.
+GitHub pauses scheduled workflows after 60 days without repository activity.
 
 ## Data sources
 
