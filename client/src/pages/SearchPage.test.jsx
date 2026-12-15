@@ -96,3 +96,28 @@ test('offers retry when the server fails and nothing is cached', async () => {
   expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByText(/No routes or stops/)).not.toBeInTheDocument())
 })
+
+test('names the stop that a route only passes through', async () => {
+  cache([])
+  server({
+    routes: [{ ...route('42', 'TSING YI'), via: 'CHEUNG SHA WAN PATH, CHEUNG CHING BUS TERMINUS' }],
+    stops: [],
+  })
+  show()
+  type('cheung')
+  const option = await screen.findByRole('option', { name: /42/ })
+  expect(option).toHaveTextContent('Stops at CHEUNG SHA WAN PATH, CHEUNG CHING BUS TERMINUS')
+})
+
+test('lists stops before the routes that only pass through them', async () => {
+  cache([])
+  server({
+    routes: [route('2', 'STAR FERRY'), { ...route('42', 'TSING YI'), via: 'CHEUNG SHA WAN PATH' }],
+    stops: [{ co: 'KMB', stopId: 'S', name: 'CHEUNG SHA WAN PATH', lat: 22.33, lng: 114.15 }],
+  })
+  show()
+  type('cheung')
+  await screen.findByRole('option', { name: /42/ })
+  const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+  expect(headings).toEqual(['Routes', 'Stops', 'Routes passing these stops'])
+})

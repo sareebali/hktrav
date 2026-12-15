@@ -14,7 +14,7 @@ const routeItem = (r) => ({
   to: `/route/${r.co}/${r.route}/${r.bound}/${r.serviceType}`,
   number: r.route,
   title: `${r.origin} → ${r.destination}`,
-  detail: r.serviceType === 1 ? null : 'Special',
+  detail: r.via ? `Stops at ${r.via}` : r.serviceType === 1 ? null : 'Special',
   operator: r.operator,
 })
 
@@ -49,9 +49,14 @@ export default function SearchPage() {
   if (q) {
     const local = routeList.filter((r) => r.route.startsWith(q.toUpperCase())).slice(0, 20)
     const routes = new Map([...local, ...(found?.routes ?? [])].map((r) => [variantKey(r), r]))
+    const [passing, direct] = [...routes.values()].reduce(
+      ([a, b], r) => (r.via ? [[...a, r], b] : [a, [...b, r]]),
+      [[], []],
+    )
     sections = [
-      ['Routes', [...routes.values()].map(routeItem)],
+      ['Routes', direct.map(routeItem)],
       ['Stops', (found?.stops ?? []).filter((s) => s.lat !== null).map(stopItem)],
+      ['Routes passing these stops', passing.map(routeItem)],
     ]
   }
   const results = sections.flatMap(([, items]) => items)

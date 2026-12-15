@@ -4,6 +4,10 @@ import { compareVariants, variantColumns } from '../lib/variant.js'
 const router = Router()
 export default router
 
+const VIA_PER_STOP = 2
+const STOP_NAMES = 15
+const variantKey = (v) => `${v.co}|${v.route}|${v.bound}|${v.serviceType}`
+
 const like = (text) => text.toLowerCase().replace(/[\\%_]/g, '\\$&')
 
 router.get('/', async (req, res) => {
@@ -26,18 +30,52 @@ router.get('/', async (req, res) => {
        WHERE (LOWER(r.orig_en) LIKE ? OR LOWER(r.dest_en) LIKE ?) AND LOWER(r.route) NOT LIKE ?`,
       [contains, contains, `${like(q)}%`],
     )
-    routes = routes.concat(byPlace.sort(compareVariants))
+    routes = routes.concat(byPlace.sort(compareVariants)).slice(0, 20)
 
-    const [rows] = await db.query(
-      `SELECT co, stop_id AS stopId, name_en AS name, lat, lng FROM stops
-       WHERE LOWER(name_en) LIKE ? ORDER BY name_en, co, stop_id LIMIT 100`,
+    // Busiest stop names first, so a broad word still reaches the places people ride from.
+    const [names] = await db.query(
+      `SELECT s.name_en AS name, COUNT(*) AS calls FROM stops s
+       JOIN route_stops rs ON rs.co = s.co AND rs.stop_id = s.stop_id
+       WHERE LOWER(s.name_en) LIKE ? AND s.lat IS NOT NULL
+       GROUP BY s.name_en ORDER BY calls DESC, s.name_en LIMIT ${STOP_NAMES}`,
       [contains],
     )
-    const unique = new Map(
-      rows.map((s) => [`${s.name}|${s.lat?.toFixed(4)}|${s.lng?.toFixed(4)}`, s]),
-    )
-    stops = [...unique.values()].slice(0, 10)
+    if (names.length) {
+      const [calls] = await db.query(
+        `SELECT s.co AS stopCo, s.stop_id AS stopId, s.name_en AS name, s.lat, s.lng, ${variantColumns}
+         FROM stops s
+         JOIN route_stops rs ON rs.co = s.co AND rs.stop_id = s.stop_id
+         JOIN routes r ON r.co = rs.co AND r.route = rs.route AND r.bound = rs.bound
+           AND r.service_type = rs.service_type
+         WHERE s.name_en IN (?) AND s.lat IS NOT NULL ORDER BY s.stop_id`,
+        [names.map((n) => n.name)],
+      )
+      const byName = Map.groupBy(calls, (c) => c.name)
+      const seen = new Set(routes.map(variantKey))
+      const picked = []
+      for (const { name } of names) {
+        const here = byName.get(name)
+        const { stopCo, stopId, lat, lng } = here[0]
+        stops.push({ co: stopCo, stopId, name, lat, lng })
+
+        const unique = new Map(here.map((c) => [variantKey(c), c]))
+        const fresh = [...unique.values()].filter((c) => !seen.has(variantKey(c)))
+        for (const c of fresh.sort(compareVariants).slice(0, VIA_PER_STOP)) {
+          seen.add(variantKey(c))
+          picked.push(c)
+        }
+      }
+
+      // A route that calls at several matching stops names all of them.
+      const callsAt = Map.groupBy(calls, variantKey)
+      for (const c of picked) {
+        const here = new Set(callsAt.get(variantKey(c)).map((x) => x.name))
+        const via = names.map((n) => n.name).filter((n) => here.has(n)).join(', ')
+        const { co, route, bound, serviceType, origin, destination, operator } = c
+        routes.push({ co, route, bound, serviceType, origin, destination, operator, via })
+      }
+    }
   }
 
-  res.json({ routes: routes.slice(0, 20), stops })
+  res.json({ routes, stops })
 })

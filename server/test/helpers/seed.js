@@ -21,6 +21,9 @@ const stops = [
   ['KMB', 'B2', 'STAR FERRY BUS TERMINUS', north(300.5), 114.17],
   ['KMB', 'C', 'FAR AWAY', north(2000), 114.17],
   ['CTB', 'D', 'Central Pier', north(100), 114.17],
+  ['KMB', 'E', 'CHEUNG SHA WAN ROAD', north(20000), 114.17],
+  ['KMB', 'E2', 'CHEUNG SHA WAN ROAD', north(20500), 114.17],
+  ['KMB', 'F', 'CHEUNG HANG ESTATE', north(21000), 114.17],
 ]
 
 const routeStops = [
@@ -31,6 +34,12 @@ const routeStops = [
   ['KMB', '2', 'O', 1, 2, 'C', null],
   ['CTB', '1', 'O', 1, 1, 'D', 4],
   ['CTB', '1', 'O', 1, 2, 'D', null],
+  ['KMB', '10', 'O', 1, 1, 'E', null],
+  ['KMB', '10', 'O', 1, 2, 'F', null],
+  ['KMB', '10', 'O', 1, 3, 'A', null],
+  ['KMB', '101', 'O', 1, 1, 'E2', null],
+  ['KMB', 'N8', 'O', 1, 1, 'E', null],
+  ['KMB', 'N8', 'O', 1, 2, 'A', null],
 ]
 
 export async function seed(pool) {

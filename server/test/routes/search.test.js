@@ -34,3 +34,31 @@ test('treats wildcard characters literally', async () => {
 test('rejects an empty query', async () => {
   expect((await search('  ')).status).toBe(400)
 })
+
+test('finds routes that pass through a matching stop and names the stop', async () => {
+  const { body } = await search('terminus')
+  const viaStop = body.routes.find((r) => r.route === '1A')
+  expect(viaStop).toMatchObject({ co: 'KMB', via: 'STAR FERRY BUS TERMINUS' })
+})
+
+test('lists every matching stop name, each with the routes that call there', async () => {
+  const { body } = await search('cheung')
+  expect(body.stops.map((s) => s.name).sort()).toEqual(['CHEUNG HANG ESTATE', 'CHEUNG SHA WAN ROAD'])
+  const via = Object.fromEntries(body.routes.map((r) => [r.route, r.via]))
+  expect(via['101']).toBe('CHEUNG SHA WAN ROAD')
+  expect(via.N8).toBeUndefined()
+  expect(via['10']).toBe('CHEUNG SHA WAN ROAD, CHEUNG HANG ESTATE')
+})
+
+test('puts popular stops first and caps routes per stop', async () => {
+  const { body } = await search('cheung')
+  expect(body.stops[0].name).toBe('CHEUNG SHA WAN ROAD')
+  expect(body.routes.filter((r) => r.via?.startsWith('CHEUNG SHA WAN ROAD')).length).toBe(2)
+})
+
+test('does not repeat a route already found by number or destination', async () => {
+  const { body } = await search('star')
+  const keys = body.routes.map((r) => `${r.co}|${r.route}|${r.bound}|${r.serviceType}`)
+  expect(new Set(keys).size).toBe(keys.length)
+  expect(body.routes.find((r) => r.route === '1A').via).toBeUndefined()
+})
