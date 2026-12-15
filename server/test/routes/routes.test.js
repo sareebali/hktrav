@@ -1,6 +1,6 @@
 import request from 'supertest'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { createApp } from '../../src/app.js'
+import { createApp } from '../../src/api.js'
 import { testPool } from '../helpers/db.js'
 import { seed } from '../helpers/seed.js'
 

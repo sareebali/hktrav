@@ -1,6 +1,6 @@
 import request from 'supertest'
 import { expect, test } from 'vitest'
-import { createApp } from '../src/app.js'
+import { createApp } from '../src/api.js'
 
 test('health check responds ok', async () => {
   const res = await request(createApp({})).get('/api/health')

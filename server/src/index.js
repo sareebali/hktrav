@@ -1,5 +1,5 @@
 import express from 'express'
-import { createApp } from './app.js'
+import { createApp } from './api.js'
 import { createPool } from './db/pool.js'
 
 const db = createPool(process.env.DATABASE_URL, process.env.DB_SSL === 'true')
