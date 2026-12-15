@@ -42,9 +42,10 @@ All services have free tiers. Check their current terms when you sign up.
    directory to `server`, and add `DATABASE_URL`, `DB_SSL` (`true`) and `CORS_ORIGIN` (the site's
    address, without a trailing slash). Under Settings, then Functions, choose the Singapore region
    to sit next to the database.
-4. **Site:** in Cloudflare Pages, connect this repository with root directory `client`, build
-   command `npm run build`, output directory `dist`, and variables `VITE_API_URL` (the Vercel
-   address, without a trailing slash) and `NODE_VERSION=24`.
+4. **Site:** in Cloudflare, go to Workers & Pages, create an application from this repository,
+   and set the root directory to `client`, the build command to `npm run build` and the deploy
+   command to `npx wrangler deploy`. Add the variables `VITE_API_URL` (the Vercel address, without
+   a trailing slash) and `NODE_VERSION=24`. Then set `CORS_ORIGIN` on Vercel to the site's address.
 
 GitHub pauses scheduled workflows after 60 days without repository activity.
 
