@@ -11,6 +11,10 @@ export async function testPool() {
   await admin.end()
   const pool = createPool(url.href)
   await migrate(pool)
+  // TiDB compares text case-sensitively by default; match it so search can't depend on MySQL's default.
+  for (const table of ['routes', 'stops']) {
+    await pool.query(`ALTER TABLE ${table} CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`)
+  }
   return pool
 }
 

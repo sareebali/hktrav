@@ -4,7 +4,7 @@ import { compareVariants, variantColumns } from '../lib/variant.js'
 const router = Router()
 export default router
 
-const like = (text) => text.replace(/[\\%_]/g, '\\$&')
+const like = (text) => text.toLowerCase().replace(/[\\%_]/g, '\\$&')
 
 router.get('/', async (req, res) => {
   const q = String(req.query.q ?? '').trim()
@@ -13,7 +13,7 @@ router.get('/', async (req, res) => {
   const long = q.length >= 3
 
   const [byNumber] = await db.query(
-    `SELECT ${variantColumns} FROM routes r WHERE r.route LIKE ?`,
+    `SELECT ${variantColumns} FROM routes r WHERE LOWER(r.route) LIKE ?`,
     [`${like(q)}%`],
   )
   let routes = byNumber.sort(compareVariants)
@@ -23,14 +23,14 @@ router.get('/', async (req, res) => {
     const contains = `%${like(q)}%`
     const [byPlace] = await db.query(
       `SELECT ${variantColumns} FROM routes r
-       WHERE (r.orig_en LIKE ? OR r.dest_en LIKE ?) AND r.route NOT LIKE ?`,
+       WHERE (LOWER(r.orig_en) LIKE ? OR LOWER(r.dest_en) LIKE ?) AND LOWER(r.route) NOT LIKE ?`,
       [contains, contains, `${like(q)}%`],
     )
     routes = routes.concat(byPlace.sort(compareVariants))
 
     const [rows] = await db.query(
       `SELECT co, stop_id AS stopId, name_en AS name, lat, lng FROM stops
-       WHERE name_en LIKE ? ORDER BY name_en, co, stop_id LIMIT 100`,
+       WHERE LOWER(name_en) LIKE ? ORDER BY name_en, co, stop_id LIMIT 100`,
       [contains],
     )
     const unique = new Map(
