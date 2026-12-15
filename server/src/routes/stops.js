@@ -8,9 +8,9 @@ export default router
 const METRES_PER_DEGREE = 111320
 
 router.get('/nearby', async (req, res) => {
-  const lat = parseFloat(req.query.lat)
-  const lng = parseFloat(req.query.lng)
-  if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) {
+  const lat = Number(req.query.lat || NaN)
+  const lng = Number(req.query.lng || NaN)
+  if (!(Math.abs(lat) < 90) || !(Math.abs(lng) <= 180)) {
     return res.status(400).json({ error: 'Invalid lat or lng' })
   }
   const radius = Math.min(Math.max(Number(req.query.radius) || 500, 100), 1500)

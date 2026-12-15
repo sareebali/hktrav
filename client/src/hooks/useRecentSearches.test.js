@@ -13,3 +13,8 @@ test('keeps the last 8, newest first, without duplicates', () => {
   act(() => again.result.current.clear())
   expect(again.result.current.items).toEqual([])
 })
+
+test('ignores corrupt storage', () => {
+  localStorage.setItem('recent:v1', '{bad')
+  expect(renderHook(() => useRecentSearches()).result.current.items).toEqual([])
+})

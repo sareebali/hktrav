@@ -62,3 +62,10 @@ test('does not repeat a route already found by number or destination', async () 
   expect(new Set(keys).size).toBe(keys.length)
   expect(body.routes.find((r) => r.route === '1A').via).toBeUndefined()
 })
+
+test('caps short queries at 20 routes', async () => {
+  const rows = Array.from({ length: 30 }, (_, i) => ['KMB', `9${i}`, 'O', 1, 'A', 'B', 'KMB'])
+  await pool.query('INSERT INTO routes (co, route, bound, service_type, orig_en, dest_en, operator) VALUES ?', [rows])
+  const { body } = await search('9')
+  expect(body.routes).toHaveLength(20)
+})

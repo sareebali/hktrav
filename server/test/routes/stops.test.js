@@ -39,3 +39,8 @@ test.each([{ lng: 114.17 }, { lat: 'x', lng: 114.17 }, { lat: '', lng: 114.17 }]
     expect((await nearby(query)).status).toBe(400)
   },
 )
+
+test('rejects coordinates with trailing junk or at the poles', async () => {
+  expect((await nearby({ lat: '22.28abc', lng: 114.17 })).status).toBe(400)
+  expect((await nearby({ lat: 90, lng: 114.17 })).status).toBe(400)
+})

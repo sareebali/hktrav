@@ -20,7 +20,7 @@ router.get('/', async (req, res) => {
     `SELECT ${variantColumns} FROM routes r WHERE LOWER(r.route) LIKE ?`,
     [`${like(q)}%`],
   )
-  let routes = byNumber.sort(compareVariants)
+  let routes = byNumber.sort(compareVariants).slice(0, 20)
   let stops = []
 
   if (long) {

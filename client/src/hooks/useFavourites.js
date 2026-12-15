@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { load, save } from '../lib/storage.js'
 
 const KEY = 'favourites:v1'
-const read = () => JSON.parse(localStorage.getItem(KEY)) ?? []
+const read = () => load(KEY, [], Array.isArray)
 
 export function useFavourites() {
   const [items, setItems] = useState(read)
@@ -14,7 +15,7 @@ export function useFavourites() {
 
   const update = useCallback((change) => {
     const next = change(read())
-    localStorage.setItem(KEY, JSON.stringify(next))
+    save(KEY, next)
     setItems(next)
   }, [])
 

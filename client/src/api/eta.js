@@ -2,7 +2,7 @@ const KMB = 'https://data.etabus.gov.hk/v1/transport/kmb'
 const CTB = 'https://rt.data.gov.hk/v2/transport/citybus'
 
 export const variantKey = (v) => `${v.co}|${v.route}|${v.bound}|${v.serviceType}`
-export const targetKey = (t) => `${variantKey(t)}|${t.stopId}`
+export const targetKey = (t) => `${variantKey(t)}|${t.stopId}|${t.seq}`
 
 export function etaUrl({ co, stopId, route, serviceType }) {
   return co === 'KMB'

@@ -121,3 +121,16 @@ test('lists stops before the routes that only pass through them', async () => {
   const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
   expect(headings).toEqual(['Routes', 'Stops', 'Routes passing these stops'])
 })
+
+test('escape leaves for the home page when search was the first page', () => {
+  cache([])
+  server({ routes: [], stops: [] })
+  render(
+    <MemoryRouter initialEntries={['/search']}>
+      <SearchPage />
+      <Where />
+    </MemoryRouter>,
+  )
+  fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })
+  expect(screen.getByRole('status', { name: '' })).toHaveTextContent(/^\/$/)
+})

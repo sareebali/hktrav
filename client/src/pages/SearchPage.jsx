@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { variantKey } from '../api/eta.js'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
@@ -27,6 +27,7 @@ const stopItem = (s) => ({
 
 export default function SearchPage() {
   const navigate = useNavigate()
+  const { key } = useLocation()
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(-1)
@@ -71,7 +72,8 @@ export default function SearchPage() {
       recent.add(item)
       navigate(item.to)
     } else if (e.key === 'Escape') {
-      navigate(-1)
+      // Nothing to go back to when search was the first page opened.
+      navigate(key === 'default' ? '/' : -1)
     }
   }
 

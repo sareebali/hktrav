@@ -10,6 +10,7 @@ import { useApi } from '../hooks/useApi.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { dropRepeats, groupByRoute, sortCards } from '../lib/nearby.js'
+import { load, save } from '../lib/storage.js'
 
 const CACHE = 'nearby:v1'
 const PAGE = 20
@@ -25,14 +26,14 @@ export default function NearbyPage() {
   const path = coords && `/api/stops/nearby?lat=${round(coords.lat)}&lng=${round(coords.lng)}`
   const nearby = useApi(path)
 
-  const [cached] = useState(() => JSON.parse(localStorage.getItem(CACHE)))
+  const [cached] = useState(() => load(CACHE, null, (c) => Array.isArray(c.stops)))
   const [mode, setMode] = useState('soonest')
   const [count, setCount] = useState(PAGE)
   const more = useRef(null)
 
   useEffect(() => {
     if (nearby.data && !chosen) {
-      localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), stops: nearby.data }))
+      save(CACHE, { at: Date.now(), stops: nearby.data })
     }
   }, [nearby.data, chosen])
 

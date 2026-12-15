@@ -109,3 +109,8 @@ test('prefers the entry for this stop position on a loop route', async () => {
   const byKey = await fetchStopEtas('KMB', 'S', [loop])
   expect(byKey.get(targetKey(loop)).map((e) => e.seq)).toEqual([9])
 })
+
+test('a loop route stop visited twice gets two keys', () => {
+  const t = { co: 'KMB', route: '1', bound: 'O', serviceType: 1, stopId: 'S' }
+  expect(targetKey({ ...t, seq: 2 })).not.toBe(targetKey({ ...t, seq: 9 }))
+})

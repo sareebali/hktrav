@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { useFavourites } from './useFavourites.js'
 
 const item = (id) => ({ id, route: id })
@@ -33,4 +33,18 @@ test('follows changes made in another tab', () => {
     window.dispatchEvent(new StorageEvent('storage', { key: 'favourites:v1' }))
   })
   expect(ids(hook)).toEqual(['z'])
+})
+
+test('survives corrupt or blocked storage', () => {
+  localStorage.setItem('favourites:v1', '{bad')
+  const hook = renderHook(() => useFavourites())
+  expect(ids(hook)).toEqual([])
+  localStorage.setItem('favourites:v1', '"text"')
+  expect(ids(renderHook(() => useFavourites()))).toEqual([])
+  const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('blocked')
+  })
+  act(() => hook.result.current.add(item('a')))
+  expect(ids(hook)).toEqual(['a'])
+  blocked.mockRestore()
 })

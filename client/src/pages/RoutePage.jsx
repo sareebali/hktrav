@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import OperatorBadge from '../components/OperatorBadge.jsx'
 import Sheet from '../components/Sheet.jsx'
@@ -25,6 +26,7 @@ function RouteView() {
   const [tapped, setTapped] = useState(null)
   const [mapOpen, setMapOpen] = useState(false)
 
+  if ([400, 404].includes(detail.error?.status)) return <EmptyState>Route not found.</EmptyState>
   if (detail.error) {
     return <ErrorState message="Couldn’t load this route." onRetry={detail.retry} />
   }

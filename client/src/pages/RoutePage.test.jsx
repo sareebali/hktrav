@@ -115,6 +115,13 @@ test('saves the open stop', async () => {
   fireEvent.click(star)
   expect(screen.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true')
   expect(JSON.parse(localStorage.getItem('favourites:v1'))).toMatchObject([
-    { id: 'KMB|1A|O|1|S2', stopName: 'STOP 2', seq: 2, destination: 'STAR FERRY' },
+    { id: 'KMB|1A|O|1|S2|2', stopName: 'STOP 2', seq: 2, destination: 'STAR FERRY' },
   ])
+})
+
+test('says so when the route does not exist', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ error: 'Route not found' }, { status: 404 }))
+  show()
+  expect(await screen.findByText('Route not found.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
 })

@@ -1,5 +1,6 @@
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import AppShell from './components/AppShell.jsx'
+import EmptyState from './components/EmptyState.jsx'
 import NearbyPage from './pages/NearbyPage.jsx'
 import RoutePage from './pages/RoutePage.jsx'
 import SavedPage from './pages/SavedPage.jsx'
@@ -14,6 +15,14 @@ export default function App() {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/route/:co/:route/:bound/:serviceType" element={<RoutePage />} />
           <Route path="/saved" element={<SavedPage />} />
+          <Route
+            path="*"
+            element={
+              <EmptyState>
+                This page doesn’t exist. <Link to="/">Go to nearby buses</Link>
+              </EmptyState>
+            }
+          />
         </Route>
       </Routes>
     </BrowserRouter>

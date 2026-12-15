@@ -21,14 +21,24 @@ const ICONS = {
 
 export default function ThemeToggle() {
   const [mode, setMode] = useState(() => {
-    const saved = localStorage.getItem(KEY)
-    apply(MODES.includes(saved) ? saved : 'system')
-    return MODES.includes(saved) ? saved : 'system'
+    let saved
+    try {
+      saved = localStorage.getItem(KEY)
+    } catch {
+      // Storage blocked: follow the system.
+    }
+    const mode = MODES.includes(saved) ? saved : 'system'
+    apply(mode)
+    return mode
   })
   const next = MODES[(MODES.indexOf(mode) + 1) % MODES.length]
 
   const change = () => {
-    localStorage.setItem(KEY, next)
+    try {
+      localStorage.setItem(KEY, next)
+    } catch {
+      // The choice applies until the page closes.
+    }
     apply(next)
     setMode(next)
   }
