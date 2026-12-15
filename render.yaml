@@ -3,6 +3,7 @@ services:
     name: hktrav-api
     runtime: node
     plan: free
+    region: singapore
     buildCommand: npm ci --workspace server --include-workspace-root
     startCommand: node server/src/index.js
     healthCheckPath: /api/health
