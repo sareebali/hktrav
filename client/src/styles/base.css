@@ -2,6 +2,14 @@
   box-sizing: border-box;
 }
 
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   background: var(--ground);
@@ -66,6 +74,8 @@ input {
 }
 
 .topbar {
+  display: flex;
+  gap: var(--space-2);
   position: sticky;
   top: 0;
   z-index: 1000;
@@ -87,6 +97,7 @@ input {
 }
 
 .search-trigger {
+  flex: 1;
   color: var(--muted);
   text-decoration: none;
 }
@@ -444,7 +455,7 @@ input {
 
 .stop-dot-focused {
   stroke: #ffffff;
-  fill: #a3105f;
+  fill: #0a6b6b;
 }
 
 .star {
@@ -452,4 +463,19 @@ input {
   height: 1.1em;
   margin-right: var(--space-1);
   vertical-align: -0.15em;
+}
+
+.icon-button {
+  flex: none;
+  padding: 0;
+}
+
+.icon-button svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

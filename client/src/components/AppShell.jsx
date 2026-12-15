@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import ThemeToggle from './ThemeToggle.jsx'
 
 export default function AppShell() {
   const { pathname } = useLocation()
@@ -9,6 +10,7 @@ export default function AppShell() {
           <Link to="/search" className="search-trigger">
             Search route, place or stop
           </Link>
+          <ThemeToggle />
         </header>
       )}
       <main>

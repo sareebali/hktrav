@@ -1,4 +1,4 @@
-/* Chart white and night water; magenta is reserved for time, selection and focus. */
+/* Chart white and night water; teal is reserved for time, selection and focus. */
 :root {
   color-scheme: light dark;
 
@@ -7,8 +7,8 @@
   --ink: light-dark(#0b1f33, #eef6f7);
   --muted: light-dark(#435769, #a6bac7);
   --line: light-dark(#c9d9dd, #274155);
-  --accent: light-dark(#a3105f, #ff82c3);
-  --on-accent: light-dark(#ffffff, #2a0418);
+  --accent: light-dark(#0a6b6b, #4fd1c5);
+  --on-accent: light-dark(#ffffff, #03201d);
 
   --font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
   --text-s: 0.875rem;
