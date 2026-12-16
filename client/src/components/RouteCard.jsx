@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { ApproachLine, Countdown } from './Countdown.jsx'
 import OperatorBadge from './OperatorBadge.jsx'
+import Spinner from './Spinner.jsx'
 
 export default function RouteCard({ card, detail, etas, unavailable }) {
   const { co, route, bound, serviceType, seq, destination, operator, stopName } = card
@@ -21,7 +22,9 @@ export default function RouteCard({ card, detail, etas, unavailable }) {
             {etas[1]?.eta && <Countdown eta={etas[1]} small />}
           </>
         ) : (
-          <span className="countdown-remark">{unavailable ? 'Times unavailable' : '…'}</span>
+          <span className="countdown-remark">
+            {unavailable ? 'Times unavailable' : <Spinner />}
+          </span>
         )}
       </span>
       <ApproachLine etas={etas} />

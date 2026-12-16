@@ -5,10 +5,12 @@ import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import RouteCard from '../components/RouteCard.jsx'
 import Skeleton from '../components/Skeleton.jsx'
+import Spinner from '../components/Spinner.jsx'
 import StaleNotice from '../components/StaleNotice.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
+import { useOnRefresh } from '../lib/refresh.js'
 import { dropRepeats, groupByRoute, sortCards } from '../lib/nearby.js'
 import { load, save } from '../lib/storage.js'
 
@@ -55,18 +57,14 @@ export default function NearbyPage() {
     return () => observer.disconnect()
   }, [hasMore, count])
 
-  const refresh = () => {
+  useOnRefresh(() => {
     if (!chosen) geo.refresh()
-    live.refresh()
-  }
+  })
 
   return (
     <>
       <div className="toolbar">
         <h1>{chosen ? `Near ${params.get('name') || 'this point'}` : 'Buses near you'}</h1>
-        <button type="button" className="button" onClick={refresh}>
-          Refresh
-        </button>
         <div className="segmented" role="group" aria-label="Sort by">
           {Object.entries(MODES).map(([value, label]) => (
             <button
@@ -95,7 +93,12 @@ export default function NearbyPage() {
       {nearby.error && (
         <ErrorState message="Couldn’t load nearby stops." onRetry={nearby.retry} />
       )}
-      {old && <p className="stale">Saved results from {formatClock(cached.at)}</p>}
+      {old && (
+        <p className="stale">
+          Saved results from {formatClock(cached.at)}{' '}
+          {(geo.loading || nearby.loading) && <Spinner />}
+        </p>
+      )}
       {!stops && (geo.loading || nearby.loading) && <Skeleton />}
       {stops && !cards.length && <EmptyState>No bus stops within 500 m.</EmptyState>}
 

@@ -3,6 +3,7 @@ import { formatClock, targetKey } from '../api/eta.js'
 import { useFavourites } from '../hooks/useFavourites.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { Countdown } from './Countdown.jsx'
+import Spinner from './Spinner.jsx'
 import StaleNotice from './StaleNotice.jsx'
 import Star from './Star.jsx'
 
@@ -28,7 +29,13 @@ function StopDetail({ variant, stop }) {
           ))
         ) : (
           <span className="countdown-remark">
-            {live.error ? 'Times unavailable' : 'Loading times…'}
+            {live.error ? (
+              'Times unavailable'
+            ) : (
+              <>
+                <Spinner /> Loading times…
+              </>
+            )}
           </span>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchStopEtas, targetKey } from '../api/eta.js'
+import { useOnRefresh } from '../lib/refresh.js'
 
 export function useLiveEtas(targets, { intervalMs = 30000 } = {}) {
   const [state, setState] = useState({ byKey: new Map(), updatedAt: null, error: null })
@@ -25,6 +26,8 @@ export function useLiveEtas(targets, { intervalMs = 30000 } = {}) {
       error: failed ? new Error('Live times are unavailable') : null,
     }))
   }, [])
+
+  useOnRefresh(refresh)
 
   useEffect(() => {
     if (!signature) return

@@ -5,6 +5,7 @@ import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import OperatorBadge from '../components/OperatorBadge.jsx'
 import Skeleton from '../components/Skeleton.jsx'
+import Spinner from '../components/Spinner.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useRecentSearches } from '../hooks/useRecentSearches.js'
 import { useRouteList } from '../hooks/useRouteList.js'
@@ -139,6 +140,11 @@ export default function SearchPage() {
       </div>
 
       {waiting && !results.length && <Skeleton />}
+      {waiting && results.length > 0 && (
+        <p className="stale">
+          <Spinner /> Searching stops…
+        </p>
+      )}
       {failed && !results.length && (
         <ErrorState message="Search isn’t responding." onRetry={server.retry} />
       )}

@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import RefreshButton from './RefreshButton.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 
 export default function AppShell() {
@@ -10,6 +11,7 @@ export default function AppShell() {
           <Link to="/search" className="search-trigger">
             Search route, place or stop
           </Link>
+          <RefreshButton />
           <ThemeToggle />
         </header>
       )}
