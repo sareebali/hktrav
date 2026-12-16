@@ -119,7 +119,7 @@ input {
   max-width: 720px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   background: var(--surface);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -619,6 +619,57 @@ section > h2 {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
+}
+.planner-ends {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+.planner-ends .button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.place-field {
+  grid-column: 1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--ground);
+  text-decoration: none;
+}
+.place-field .row-detail {
+  width: 2.5rem;
+  flex: none;
+}
+.journey {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.journey-routes {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.journey-time {
+  justify-self: end;
+  align-self: center;
+  font-weight: 700;
+}
+.journey-next {
+  justify-self: end;
 }
 @media (min-width: 1024px) {
   .shell {

@@ -85,6 +85,7 @@ export function buildPlanner(rows, variants) {
       operator,
       board: point(stops[from]),
       alight: point(stops[to]),
+      path: stops.slice(from, to + 1).map((s) => [s.lat, s.lng]),
       stops: to - from,
       fare: stops[from].fare ?? null,
       minutes: Math.round(metres / RIDE_PER_MINUTE + (to - from) * 0.3),

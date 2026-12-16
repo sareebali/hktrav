@@ -2,6 +2,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import AppShell from './components/AppShell.jsx'
 import EmptyState from './components/EmptyState.jsx'
 import NearbyPage from './pages/NearbyPage.jsx'
+import PlannerPage from './pages/PlannerPage.jsx'
 import RoutePage from './pages/RoutePage.jsx'
 import SavedPage from './pages/SavedPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
@@ -17,6 +18,7 @@ export default function App() {
           <Route path="/route/:co/:route/:bound/:serviceType" element={<RoutePage />} />
           <Route path="/stop/:co/:stopId" element={<StopPage />} />
           <Route path="/saved" element={<SavedPage />} />
+          <Route path="/plan" element={<PlannerPage />} />
           <Route
             path="*"
             element={

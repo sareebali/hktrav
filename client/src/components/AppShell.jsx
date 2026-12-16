@@ -39,6 +39,7 @@ export default function AppShell() {
           Nearby
         </NavLink>
         <NavLink to="/saved">Saved</NavLink>
+        <NavLink to="/plan">Plan</NavLink>
       </nav>
       {desktop && <aside className="map-pane" aria-label="Map" ref={setPane} />}
     </div>

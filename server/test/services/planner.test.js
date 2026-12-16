@@ -34,6 +34,7 @@ test('finds a direct bus', () => {
     board: { stopId: 's1', seq: 1 },
     alight: { stopId: 's3', seq: 3 },
     destination: 's3',
+    path: [0, 2000, 4000].map((m) => [north(m), 114.17]),
   })
 })
 
