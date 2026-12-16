@@ -9,7 +9,9 @@ export function usePullToRefresh() {
     const down = (e) => {
       // A drag on the map pans it instead.
       const onMap = e.target.closest?.('.map')
-      start = window.scrollY <= 0 && !onMap ? e.touches[0].clientY : null
+      // On wide screens the list scrolls inside <main>, not the window.
+      const scrolled = window.scrollY > 0 || e.target.closest?.('main')?.scrollTop > 0
+      start = scrolled || onMap ? null : e.touches[0].clientY
     }
     const up = (e) => {
       if (start !== null && e.changedTouches[0].clientY - start > PULL) requestRefresh()

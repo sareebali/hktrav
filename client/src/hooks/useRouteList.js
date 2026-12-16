@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { apiGet } from '../api/client.js'
 import { load, save } from '../lib/storage.js'
 
-const KEY = 'routes:v2'
+const KEY = 'routes:v3'
 const DAY = 24 * 60 * 60 * 1000
 
 export function useRouteList() {

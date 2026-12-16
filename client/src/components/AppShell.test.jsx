@@ -17,7 +17,7 @@ const saved = {
 
 test('the top refresh button fetches live times again, spinning until they arrive', async () => {
   localStorage.setItem('favourites:v1', JSON.stringify([saved]))
-  localStorage.setItem('routes:v2', JSON.stringify({ at: Date.now(), routes: [] }))
+  localStorage.setItem('routes:v3', JSON.stringify({ at: Date.now(), routes: [] }))
   let release
   const fetch = vi.fn(async () => {
     if (fetch.mock.calls.length > 1) await new Promise((done) => (release = done))

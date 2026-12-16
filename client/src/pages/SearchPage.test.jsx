@@ -13,7 +13,7 @@ const route = (name, destination) => ({
   operator: 'KMB',
 })
 const cache = (list) =>
-  localStorage.setItem('routes:v2', JSON.stringify({ at: Date.now(), routes: list }))
+  localStorage.setItem('routes:v3', JSON.stringify({ at: Date.now(), routes: list }))
 
 function Where() {
   const { pathname, search } = useLocation()

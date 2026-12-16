@@ -174,3 +174,13 @@ test('uses the share menu where there is one', async () => {
   })
   delete navigator.share
 })
+
+test('lists two departures that read the same after midnight wraps', async () => {
+  const errors = vi.spyOn(console, 'error')
+  const time = (start) => ({ start, end: null, headwayMin: null })
+  serve({ timetable: { WD: [time('00:10'), time('24:10')], SAT: [], SUN: [] } })
+  show('?stop=1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Timetable' }))
+  expect(await screen.findAllByText('00:10')).toHaveLength(2)
+  expect(errors).not.toHaveBeenCalled()
+})

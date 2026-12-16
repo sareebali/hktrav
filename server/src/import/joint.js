@@ -25,7 +25,8 @@ export async function mapJointStops(pool) {
 
   const updates = []
   let unmapped = 0
-  for (const stops of variants.filter((v) => v[0].co === 'KMB')) {
+  // Special departures are not run jointly, so they would only borrow the regular Citybus times.
+  for (const stops of variants.filter((v) => v[0].co === 'KMB' && v[0].service_type === 1)) {
     let best = { found: 0, aligned: [] }
     for (const other of citybus.get(stops[0].route) ?? []) {
       const aligned = alignStops(stops, other)

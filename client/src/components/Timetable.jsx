@@ -24,7 +24,7 @@ export default function Timetable({ path }) {
           <h2>{label}</h2>
           <ul>
             {data[day].length ? (
-              data[day].map((time) => <li key={describe(time)}>{describe(time)}</li>)
+              data[day].map((time, i) => <li key={i}>{describe(time)}</li>)
             ) : (
               <li>No service listed</li>
             )}
