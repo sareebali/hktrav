@@ -5,6 +5,7 @@ import NearbyPage from './pages/NearbyPage.jsx'
 import RoutePage from './pages/RoutePage.jsx'
 import SavedPage from './pages/SavedPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
+import StopPage from './pages/StopPage.jsx'
 
 export default function App() {
   return (
@@ -14,6 +15,7 @@ export default function App() {
           <Route path="/" element={<NearbyPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/route/:co/:route/:bound/:serviceType" element={<RoutePage />} />
+          <Route path="/stop/:co/:stopId" element={<StopPage />} />
           <Route path="/saved" element={<SavedPage />} />
           <Route
             path="*"

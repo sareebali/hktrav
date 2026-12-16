@@ -62,3 +62,31 @@ test('says how old the times are when they stop updating', async () => {
   window.dispatchEvent(new Event('online'))
   expect(await screen.findByText(/Couldn’t update\. Times from \d\d:\d\d\./)).toBeInTheDocument()
 })
+
+test('lists saved places with trips and nearby buses', () => {
+  localStorage.setItem(
+    'places:v1',
+    JSON.stringify([{ label: 'Home', name: 'MIDDLE ROAD', lat: 22.3, lng: 114.17 }]),
+  )
+  show()
+  expect(screen.getByRole('link', { name: 'Plan a trip here' })).toHaveAttribute(
+    'href',
+    '/plan?toLat=22.3&toLng=114.17&toName=Home',
+  )
+  expect(screen.getByRole('link', { name: 'Buses near here' })).toHaveAttribute(
+    'href',
+    '/?lat=22.3&lng=114.17&name=Home',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Home' }))
+  expect(screen.queryByRole('link', { name: 'Plan a trip here' })).not.toBeInTheDocument()
+})
+
+test('reorders by dragging', () => {
+  localStorage.setItem('favourites:v1', JSON.stringify([saved('1'), saved('2')]))
+  vi.stubGlobal('fetch', () => new Promise(() => {}))
+  show()
+  const [first, second] = screen.getAllByRole('link').map((a) => a.closest('li'))
+  fireEvent.dragStart(second)
+  fireEvent.drop(first)
+  expect(screen.getAllByRole('link')[0]).toHaveAttribute('href', '/route/KMB/2/O/1?stop=4')
+})
