@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import RoutePage from './RoutePage.jsx'
 
-vi.mock('../components/RouteMap.jsx', () => ({ default: () => null }))
+vi.mock('../components/MapView.jsx', () => ({ default: () => null }))
 
 const variant = {
   co: 'KMB',

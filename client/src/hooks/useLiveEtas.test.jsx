@@ -73,3 +73,12 @@ test('does nothing without targets', async () => {
   await advance(60000)
   expect(fetch).not.toHaveBeenCalled()
 })
+
+test('flags times older than 90 seconds', async () => {
+  const { result } = renderHook(() => useLiveEtas(targets))
+  await advance(0)
+  expect(result.current.stale).toBe(false)
+  fetch.mockRejectedValue(new Error('down'))
+  await advance(105000)
+  expect(result.current.stale).toBe(true)
+})

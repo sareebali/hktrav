@@ -24,7 +24,7 @@ export default function LocationOff() {
         <>
           <h2>Saved buses</h2>
           <StaleNotice live={live} />
-          <ul className="rows">
+          <ul className={live.stale ? 'rows is-stale' : 'rows'}>
             {items.map((item) => (
               <li key={item.id}>
                 <RouteCard

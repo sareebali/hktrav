@@ -1,9 +1,14 @@
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import { PaneContext } from '../lib/pane.js'
 import RefreshButton from './RefreshButton.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 
 export default function AppShell() {
   const { pathname } = useLocation()
+  const desktop = useMediaQuery('(min-width: 1024px)')
+  const [pane, setPane] = useState(null)
   return (
     <div className="shell">
       {pathname !== '/search' && (
@@ -23,7 +28,9 @@ export default function AppShell() {
         </header>
       )}
       <main>
-        <Outlet />
+        <PaneContext value={pane}>
+          <Outlet />
+        </PaneContext>
       </main>
       <nav className="tabs" aria-label="Main">
         <NavLink to="/" end>
@@ -31,6 +38,7 @@ export default function AppShell() {
         </NavLink>
         <NavLink to="/saved">Saved</NavLink>
       </nav>
+      {desktop && <aside className="map-pane" aria-label="Map" ref={setPane} />}
     </div>
   )
 }

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
+import MapPane, { LazyMap } from '../components/MapPane.jsx'
 import OperatorBadge from '../components/OperatorBadge.jsx'
 import Sheet from '../components/Sheet.jsx'
 import Skeleton from '../components/Skeleton.jsx'
@@ -11,7 +12,6 @@ import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { nearestStop } from '../lib/nearestStop.js'
 
-const RouteMap = lazy(() => import('../components/RouteMap.jsx'))
 
 const link = (v) => `/route/${v.co}/${v.route}/${v.bound}/${v.serviceType}`
 
@@ -53,11 +53,19 @@ function RouteView() {
   const reverse = others.find((v) => v.serviceType === data.serviceType) ?? others[0]
   const sameWay = variants.filter((v) => v.bound === data.bound)
 
-  const map = (
-    <Suspense fallback={<Skeleton rows={1} />}>
-      <RouteMap stops={stops} focused={expanded} />
-    </Suspense>
-  )
+  const located = stops.filter((s) => s.lat !== null)
+  const here = located.find((s) => s.seq === expanded)
+  const map = {
+    lines: [located.map((s) => [s.lat, s.lng])],
+    dots: located.map((s) => ({
+      key: s.seq,
+      lat: s.lat,
+      lng: s.lng,
+      label: s.name,
+      focused: s.seq === expanded,
+    })),
+    focus: here && [here.lat, here.lng],
+  }
 
   return (
     <>
@@ -96,10 +104,10 @@ function RouteView() {
         )}
       </div>
 
-      {desktop && map}
+      <MapPane {...map} />
       {!desktop && mapOpen && (
         <Sheet label="Route map" onClose={() => setMapOpen(false)}>
-          {map}
+          <LazyMap {...map} />
         </Sheet>
       )}
 

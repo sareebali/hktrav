@@ -23,7 +23,7 @@ export default function SavedPage() {
         </EmptyState>
       )}
       <StaleNotice live={live} />
-      <ul className="rows">
+      <ul className={live.stale ? 'rows is-stale' : 'rows'}>
         {items.map((item, i) => (
           <li key={item.id}>
             <RouteCard

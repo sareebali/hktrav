@@ -1,10 +1,14 @@
 import { formatClock } from '../api/eta.js'
+import { useNow } from '../hooks/useNow.js'
 
 export default function StaleNotice({ live }) {
-  if (!live.error || !live.updatedAt) return null
+  const now = useNow()
+  if (!live.updatedAt || (!live.error && !live.stale)) return null
   return (
     <p className="stale" role="alert">
-      Couldn’t update. Times from {formatClock(live.updatedAt)}.
+      {live.error
+        ? `Couldn’t update. Times from ${formatClock(live.updatedAt)}.`
+        : `Updated ${Math.floor((now - live.updatedAt) / 60000)} min ago`}
     </p>
   )
 }

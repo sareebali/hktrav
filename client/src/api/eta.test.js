@@ -1,5 +1,13 @@
 import { expect, test, vi } from 'vitest'
-import { etaUrl, fetchStopEtas, formatClock, formatEta, normaliseEtas, targetKey } from './eta.js'
+import {
+  etaUrl,
+  fetchStopEtas,
+  formatClock,
+  formatEta,
+  mergeEtas,
+  normaliseEtas,
+  targetKey,
+} from './eta.js'
 
 const entry = (over) => ({
   route: '1A',
@@ -113,4 +121,40 @@ test('prefers the entry for this stop position on a loop route', async () => {
 test('a loop route stop visited twice gets two keys', () => {
   const t = { co: 'KMB', route: '1', bound: 'O', serviceType: 1, stopId: 'S' }
   expect(targetKey({ ...t, seq: 2 })).not.toBe(targetKey({ ...t, seq: 9 }))
+})
+
+const timed = (co, minute) => ({ co, eta: `2026-12-13T19:${minute}:00+08:00`, remark: '' })
+
+test('merges operators in time order, keeping three', () => {
+  const merged = mergeEtas(
+    [timed('KMB', '20'), timed('KMB', '05')],
+    [timed('CTB', '10'), timed('CTB', '30'), { co: 'CTB', eta: null, remark: 'x' }],
+  )
+  expect(merged.map((e) => e.co)).toEqual(['KMB', 'CTB', 'KMB'])
+  expect(mergeEtas([{ eta: null, remark: 'Final bus has departed' }], [])).toEqual([
+    { eta: null, remark: 'Final bus has departed' },
+  ])
+})
+
+const joint = () => target({ partnerStopId: 'C1', partnerBound: 'I' })
+
+test('adds the partner operator on a joint route', async () => {
+  vi.stubGlobal('fetch', async (url) =>
+    Response.json({
+      data: url.includes('citybus')
+        ? [entry({ dir: 'I', seq: 7, eta: '2026-12-13T19:05:00+08:00' }), entry({ dir: 'O' })]
+        : [entry({})],
+    }),
+  )
+  const byKey = await fetchStopEtas('KMB', 'S', [joint()])
+  expect(byKey.get(targetKey(joint())).map((e) => e.co)).toEqual(['CTB', 'KMB'])
+})
+
+test.each(['citybus', 'kmb'])('keeps the other operator when %s fails', async (down) => {
+  vi.stubGlobal('fetch', async (url) => {
+    if (url.includes(down)) throw new Error('down')
+    return Response.json({ data: [entry({ dir: url.includes('citybus') ? 'I' : 'O' })] })
+  })
+  const byKey = await fetchStopEtas('KMB', 'S', [joint()])
+  expect(byKey.get(targetKey(joint()))).toHaveLength(1)
 })

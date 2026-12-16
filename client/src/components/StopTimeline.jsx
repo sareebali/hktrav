@@ -3,13 +3,20 @@ import { formatClock, targetKey } from '../api/eta.js'
 import { useFavourites } from '../hooks/useFavourites.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { Countdown } from './Countdown.jsx'
+import OperatorBadge from './OperatorBadge.jsx'
 import ScheduledNote from './ScheduledNote.jsx'
 import Spinner from './Spinner.jsx'
 import StaleNotice from './StaleNotice.jsx'
 import Star from './Star.jsx'
 
 function StopDetail({ variant, stop }) {
-  const target = { ...variant, stopId: stop.stopId, seq: stop.seq }
+  const target = {
+    ...variant,
+    stopId: stop.stopId,
+    seq: stop.seq,
+    partnerStopId: stop.partnerStopId,
+    partnerBound: stop.partnerBound,
+  }
   const live = useLiveEtas([target])
   const etas = live.byKey.get(targetKey(target))
   const favourites = useFavourites()
@@ -20,12 +27,15 @@ function StopDetail({ variant, stop }) {
 
   return (
     <div className="stop-body">
-      <div className="stop-times" aria-live="polite">
+      <div className={live.stale ? 'stop-times is-stale' : 'stop-times'} aria-live="polite">
         {etas ? (
           (etas.length ? etas.slice(0, 3) : [undefined]).map((eta, i) => (
             <span key={i}>
               <Countdown eta={eta} small={i > 0} />
               {eta?.eta && <span className="row-detail">{formatClock(eta.eta)}</span>}
+              {stop.partnerStopId && eta && (
+                <OperatorBadge operator={eta.co} />
+              )}
               {eta?.eta && /scheduled/i.test(eta.remark) && <ScheduledNote />}
             </span>
           ))

@@ -106,7 +106,7 @@ export default function NearbyPage() {
       {stops && !cards.length && <EmptyState>No bus stops within 500 m.</EmptyState>}
 
       <StaleNotice live={live} />
-      <ul className="rows">
+      <ul className={live.stale ? 'rows is-stale' : 'rows'}>
         {sortCards(dropRepeats(visible, live.byKey), live.byKey, mode).map((card) => (
           <li key={card.variantKey}>
             <RouteCard

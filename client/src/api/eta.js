@@ -54,21 +54,43 @@ function pick(json, target) {
   return here.length ? here : all
 }
 
+export function mergeEtas(...lists) {
+  const all = lists.flat().sort(soonest)
+  const timed = all.filter((e) => e.eta)
+  return timed.length ? timed.slice(0, 3) : all.slice(0, 1)
+}
+
+// The Citybus stop beside this one may sit anywhere in its own stop order.
+async function fetchPartner(t) {
+  const url = etaUrl({ co: 'CTB', stopId: t.partnerStopId, route: t.route })
+  return normaliseEtas('CTB', await getJson(url), t.partnerBound)
+}
+
+// Either operator failing still leaves the other's times.
+async function withPartner(target, own) {
+  if (!target.partnerStopId) return own
+  const [mine, theirs] = await Promise.allSettled([own, fetchPartner(target)])
+  if (mine.status === 'rejected' && theirs.status === 'rejected') throw mine.reason
+  return mergeEtas(mine.value ?? [], theirs.value ?? [])
+}
+
 export async function fetchStopEtas(co, stopId, routes) {
   const targets = routes.map((r) => ({ ...r, co, stopId }))
-
+  let ownEtas
   if (co === 'KMB') {
-    const { data } = await getJson(`${KMB}/stop-eta/${stopId}`)
-    return new Map(
-      targets.map((t) => {
-        const mine = data.filter((e) => e.route === t.route && e.service_type === t.serviceType)
-        return [targetKey(t), pick({ data: mine }, t)]
-      }),
-    )
+    const all = getJson(`${KMB}/stop-eta/${stopId}`)
+    ownEtas = async (t) => {
+      const { data } = await all
+      const mine = data.filter((e) => e.route === t.route && e.service_type === t.serviceType)
+      return pick({ data: mine }, t)
+    }
+  } else {
+    ownEtas = async (t) => pick(await getJson(etaUrl(t)), t)
   }
-
   const results = await Promise.allSettled(
-    targets.map(async (t) => [targetKey(t), pick(await getJson(etaUrl(t)), t)]),
+    targets.map(async (t) => [targetKey(t), await withPartner(t, ownEtas(t))]),
   )
-  return new Map(results.filter((r) => r.status === 'fulfilled').map((r) => r.value))
+  const found = results.filter((r) => r.status === 'fulfilled')
+  if (!found.length) throw results[0].reason
+  return new Map(found.map((r) => r.value))
 }

@@ -557,3 +557,60 @@ input {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+.is-stale .countdown {
+  color: var(--muted);
+}
+.is-stale .approach-mark {
+  border-color: var(--muted);
+  background: var(--muted);
+}
+.is-stale .approach-mark-later {
+  background: var(--surface);
+}
+@media (min-width: 1024px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 6rem 420px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    max-width: none;
+    height: 100dvh;
+    padding-bottom: 0;
+  }
+  .topbar {
+    grid-column: 2;
+    grid-row: 1;
+    position: static;
+    border-right: 1px solid var(--line);
+  }
+  main {
+    grid-column: 2;
+    grid-row: 2;
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+  }
+  .tabs {
+    position: static;
+    grid-column: 1;
+    grid-row: 1 / -1;
+    grid-template-columns: none;
+    align-content: start;
+    width: 100%;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+  }
+  .map-pane {
+    grid-column: 3;
+    grid-row: 1 / -1;
+    position: relative;
+  }
+  .map-pane .map {
+    position: absolute;
+    inset: 0;
+    height: auto;
+  }
+  /* The list scrolls on its own, so the pinned title sits at its top. */
+  .route-title {
+    top: 0;
+  }
+}
