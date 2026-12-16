@@ -671,6 +671,24 @@ section > h2 {
 .journey-next {
   justify-self: end;
 }
+.bell {
+  position: relative;
+}
+.bell-dot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+.notice-item {
+  padding: var(--space-3) var(--space-4);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 @media (min-width: 1024px) {
   .shell {
     display: grid;

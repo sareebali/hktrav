@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { PaneContext } from '../lib/pane.js'
 import { usePullToRefresh } from '../lib/pull.js'
+import NoticesBell from './NoticesBell.jsx'
 import RefreshButton from './RefreshButton.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 
@@ -25,6 +26,7 @@ export default function AppShell() {
               </svg>
             </Link>
           )}
+          <NoticesBell />
           <RefreshButton />
           <ThemeToggle />
         </header>
