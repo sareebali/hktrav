@@ -38,14 +38,9 @@ All services have free tiers. Check their current terms when you sign up.
    editor. The connection URL is `mysql://USER:PASSWORD@HOST:4000/hktrav`.
 2. **Data:** add the URL as the `DATABASE_URL` repository secret on GitHub, then run the
    "Import data" workflow once from the Actions tab.
-3. **API:** in Vercel, choose Add New, then Project, and import this repository. Set the root
-   directory to `server`, and add `DATABASE_URL`, `DB_SSL` (`true`) and `CORS_ORIGIN` (the site's
-   address, without a trailing slash). Under Settings, then Functions, choose the Singapore region
-   to sit next to the database.
-4. **Site:** in Cloudflare, go to Workers & Pages, create an application from this repository,
-   and set the root directory to `client`, the build command to `npm run build` and the deploy
-   command to `npx wrangler deploy`. Add the variables `VITE_API_URL` (the Vercel address, without
-   a trailing slash) and `NODE_VERSION=24`. Then set `CORS_ORIGIN` on Vercel to the site's address.
+3. **Site and API:** in Vercel, choose Add New, then Project, and import this repository. Leave
+   the root directory empty, and add `DATABASE_URL` and `DB_SSL` (`true`). `vercel.json` builds the
+   site, serves the API under `/api` from the same address and runs it in Singapore.
 
 GitHub pauses scheduled workflows after 60 days without repository activity.
 
