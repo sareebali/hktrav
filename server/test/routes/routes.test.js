@@ -20,7 +20,6 @@ test('lists routes in natural order, KMB before CTB', async () => {
     'KMB 2 O',
     'KMB 10 O',
     'KMB 101 O',
-    'CTB 101 O',
     'CTB A41 O',
     'KMB N8 O',
   ])
@@ -63,4 +62,35 @@ test.each([
 
 test.each(['/api/routes/KMB/999', '/api/routes/KMB/999/O/1'])('404s on %s', async (path) => {
   expect((await api.get(path)).status).toBe(404)
+})
+
+test('keeps a citybus joint route reachable by link', async () => {
+  expect((await api.get('/api/routes/CTB/101/O/1')).status).toBe(200)
+})
+
+test('names the partner stop on joint route stops', async () => {
+  await pool.query(
+    "UPDATE route_stops SET partner_stop_id = 'D', partner_bound = 'I' WHERE route = '101'",
+  )
+  const res = await api.get('/api/routes/KMB/101/O/1')
+  expect(res.body.stops[0]).toMatchObject({ partnerStopId: 'D', partnerBound: 'I' })
+})
+
+test('returns the timetable by day type', async () => {
+  await pool.query(
+    `INSERT INTO timetables
+       (co, route, bound, service_type, day_type, start_time, end_time, headway_min)
+     VALUES ('KMB', '1A', 'O', 1, 'WD', '07:12', '07:39', 9),
+       ('KMB', '1A', 'O', 1, 'WD', '05:35', NULL, NULL)`,
+  )
+  const res = await api.get('/api/routes/KMB/1A/O/1/timetable')
+  expect(res.body).toEqual({
+    WD: [
+      { start: '05:35', end: null, headwayMin: null },
+      { start: '07:12', end: '07:39', headwayMin: 9 },
+    ],
+    SAT: [],
+    SUN: [],
+  })
+  expect((await api.get('/api/routes/KMB/999/O/1/timetable')).status).toBe(404)
 })

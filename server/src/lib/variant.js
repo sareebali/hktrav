@@ -1,6 +1,10 @@
 export const variantColumns = `r.co, r.route, r.bound, r.service_type AS serviceType,
   r.orig_en AS origin, r.dest_en AS destination, r.operator`
 
+// Joint routes are listed once, under KMB.
+export const notCtbDuplicate = `NOT (r.co = 'CTB' AND EXISTS (SELECT 1 FROM routes k
+  WHERE k.co = 'KMB' AND k.route = r.route AND k.operator LIKE '%+CTB'))`
+
 const parts = (route) => route.match(/^(\D*)(\d*)(.*)$/).slice(1)
 
 // Plain numbers first (1, 1A, 2, 10), then lettered series (A41, N8).
