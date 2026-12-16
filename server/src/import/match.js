@@ -6,6 +6,12 @@ const distance = (a, b) => haversine(a.lat, a.lng, b.lat, b.lng)
 const runs = (agency, co) =>
   agency.split('+').some((a) => a === co || (a === 'LWB' && co === 'KMB'))
 
+export function parseTripId(id) {
+  const [routeId, dir, serviceId, start] = id.split('-')
+  const hhmm = `${start.slice(0, 2)}:${start.slice(2)}`
+  return { routeId, dir: Number(dir), serviceId, hhmm }
+}
+
 export function parseFareId(id) {
   const [routeId, dir, originSeq, destSeq] = id.split('-')
   return { routeId, dir: Number(dir), originSeq: Number(originSeq), destSeq: Number(destSeq) }

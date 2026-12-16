@@ -2,6 +2,7 @@ import { migrate } from '../db/migrate.js'
 import { createPool } from '../db/pool.js'
 import { importCtb } from './ctb.js'
 import { importGtfs } from './gtfs.js'
+import { mapJointStops } from './joint.js'
 import { importKmb } from './kmb.js'
 
 const GTFS_URL = 'https://static.data.gov.hk/td/pt-headway-en/gtfs.zip'
@@ -16,6 +17,7 @@ try {
     ['ctb', () => importCtb(pool)],
     ['kmb', () => importKmb(pool)],
     ['gtfs', () => importGtfs(pool, GTFS_URL)],
+    ['joint', () => mapJointStops(pool)],
   ]) {
     try {
       counts[name] = await run()

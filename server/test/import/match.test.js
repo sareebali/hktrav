@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { alignStops, faresByOrigin, matchVariants, parseFareId } from '../../src/import/match.js'
+import { alignStops, faresByOrigin, matchVariants, parseFareId, parseTripId } from '../../src/import/match.js'
 import { haversine } from '../../src/lib/geo.js'
 
 const A = { lat: 22.3, lng: 114.17 }
@@ -67,4 +67,13 @@ test('keeps the highest fare per boarding section', () => {
     { fare_id: '1001-1-2-3', price: '5.1' },
   ])
   expect(Object.fromEntries(fares.get('1001|1'))).toEqual({ 1: 6.7, 2: 5.1 })
+})
+
+test('reads the parts of a trip id', () => {
+  expect(parseTripId('1001-1-287-0535')).toEqual({
+    routeId: '1001',
+    dir: 1,
+    serviceId: '287',
+    hhmm: '05:35',
+  })
 })

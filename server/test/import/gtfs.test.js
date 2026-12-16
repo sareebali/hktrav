@@ -81,10 +81,34 @@ test('sets boarding fares, leaving the last stop empty', async () => {
 
 test('leaves an unmatched variant without fares', async () => {
   expect(await fares('9')).toEqual([null, null])
-  expect(result).toEqual({ matched: 2, unmatched: 1 })
+  expect(result).toMatchObject({ matched: 2, unmatched: 1 })
 })
 
 test('takes the operator label from the matched agency', async () => {
   expect(await operator('102')).toBe('KMB+CTB')
   expect(await operator('1A')).toBe('KMB')
+})
+
+const timetable = async (route) => {
+  const [rows] = await pool.query(
+    `SELECT day_type, start_time, end_time, headway_min FROM timetables
+     WHERE route = ? ORDER BY day_type, start_time`,
+    [route],
+  )
+  return rows.map((r) => [r.day_type, r.start_time, r.end_time, r.headway_min])
+}
+
+test('stores the usual weekday and saturday timetables', async () => {
+  expect(await timetable('1A')).toEqual([
+    ['WD', '05:35', null, null],
+    ['WD', '07:12', '07:39', 9],
+    ['SAT', '25:10', null, null],
+  ])
+  expect(await timetable('9')).toEqual([])
+})
+
+test('replaces the timetables on a second import', async () => {
+  const again = await importGtfs(pool, zipPath)
+  const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM timetables')
+  expect(n).toBe(again.timetableRows)
 })

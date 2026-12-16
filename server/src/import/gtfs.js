@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { parse } from 'csv-parse'
 import unzipper from 'unzipper'
 import { transaction } from '../db/write.js'
-import { alignStops, faresByOrigin, matchVariants } from './match.js'
+import { alignStops, faresByOrigin, matchVariants, parseTripId } from './match.js'
 
 const AGENCIES = new Set(['KMB', 'LWB', 'CTB', 'KMB+CTB', 'LWB+CTB'])
 
@@ -36,12 +36,13 @@ async function load(pool, zipPath) {
     return parser
   }
 
-  const gtfs = await gtfsVariants(rows)
+  const { variants: gtfs, tripIds } = await gtfsVariants(rows)
+  const schedules = await timetables(rows, tripIds)
   const fareRows = []
   for await (const row of rows('fare_attributes.txt')) {
     if (AGENCIES.has(row.agency_id)) fareRows.push(row)
   }
-  return apply(pool, gtfs, faresByOrigin(fareRows))
+  return apply(pool, gtfs, faresByOrigin(fareRows), schedules)
 }
 
 // The longest trip stands for each route and direction.
@@ -69,15 +70,63 @@ async function gtfsVariants(rows) {
     if (!longest.has(key) || stops.length > longest.get(key).length) longest.set(key, stops)
   }
 
-  return [...longest].map(([key, stops]) => {
+  const variants = [...longest].map(([key, stops]) => {
     const [routeId, dir] = key.split('|')
     const { route_short_name: shortName, agency_id: agency } = routes.get(routeId)
     stops.sort((a, b) => a.seq - b.seq)
     return { routeId, shortName, dir: Number(dir), agency, stops }
   })
+  return { variants, tripIds: [...trips.keys()] }
 }
 
-async function apply(pool, gtfs, fares) {
+// Monday to Friday nearly always match. Where they differ, the most common weekday wins,
+// so a Friday extra doesn't show as an overlapping row.
+function weekday(days) {
+  const sets = days.slice(0, 5).filter((d) => d.size)
+  const counts = Map.groupBy(sets, (d) => [...d.keys()].sort().join())
+  return [...counts.values()].sort((a, b) => b.length - a.length)[0]?.[0]
+}
+
+async function timetables(rows, tripIds) {
+  const services = new Map()
+  const names = 'monday tuesday wednesday thursday friday saturday sunday'.split(' ')
+  for await (const s of rows('calendar.txt')) {
+    services.set(s.service_id, names.map((name) => s[name] === '1'))
+  }
+  const frequencies = new Map()
+  for await (const f of rows('frequencies.txt')) {
+    if (!frequencies.has(f.trip_id)) frequencies.set(f.trip_id, [])
+    frequencies.get(f.trip_id).push({
+      start: f.start_time.slice(0, 5),
+      end: f.end_time.slice(0, 5),
+      headway: Math.round(f.headway_secs / 60),
+    })
+  }
+
+  const byRoute = new Map()
+  for (const id of tripIds) {
+    const { routeId, dir, serviceId, hhmm } = parseTripId(id)
+    const key = `${routeId}|${dir}`
+    if (!byRoute.has(key)) byRoute.set(key, names.map(() => new Map()))
+    const departures = frequencies.get(id) ?? [{ start: hhmm, end: null, headway: null }]
+    services.get(serviceId)?.forEach((runs, day) => {
+      if (!runs) return
+      for (const d of departures) byRoute.get(key)[day].set(`${d.start} ${d.end} ${d.headway}`, d)
+    })
+  }
+
+  return new Map(
+    [...byRoute].map(([key, days]) => {
+      const byType = { WD: weekday(days), SAT: days[5], SUN: days[6] }
+      const list = Object.entries(byType).flatMap(([type, set]) =>
+        [...(set?.values() ?? [])].map((d) => [type, d.start, d.end, d.headway]),
+      )
+      return [key, list]
+    }),
+  )
+}
+
+async function apply(pool, gtfs, fares, schedules) {
   const [stopRows] = await pool.query(
     `SELECT rs.co, rs.route, rs.bound, rs.service_type, rs.seq, rs.stop_id, s.lat, s.lng
      FROM route_stops rs LEFT JOIN stops s ON s.co = rs.co AND s.stop_id = rs.stop_id
@@ -94,6 +143,7 @@ async function apply(pool, gtfs, fares) {
   const byId = new Map(gtfs.map((g) => [`${g.routeId}|${g.dir}`, g]))
 
   const updates = []
+  const times = []
   for (const [key, stops] of variants) {
     const match = byId.get(matches.get(key))
     const byOrigin = fares.get(matches.get(key))
@@ -103,6 +153,12 @@ async function apply(pool, gtfs, fares) {
       const fare = byOrigin?.get(origin) ?? null
       updates.push([s.co, s.route, s.bound, s.service_type, s.seq, s.stop_id, fare])
     })
+    // The feed doesn't separate special departures, so only the main service gets a timetable.
+    const { co, route, bound, service_type: serviceType } = stops[0]
+    if (serviceType !== 1) continue
+    for (const time of schedules.get(matches.get(key)) ?? []) {
+      times.push([co, route, bound, serviceType, ...time])
+    }
   }
 
   await transaction(pool, async (conn) => {
@@ -121,7 +177,20 @@ async function apply(pool, gtfs, fares) {
         [operator, list.map(([key]) => key.split('|'))],
       )
     }
+    await conn.query('DELETE FROM timetables')
+    for (let i = 0; i < times.length; i += 1000) {
+      await conn.query(
+        `INSERT INTO timetables
+           (co, route, bound, service_type, day_type, start_time, end_time, headway_min)
+         VALUES ?`,
+        [times.slice(i, i + 1000)],
+      )
+    }
   })
 
-  return { matched: matches.size, unmatched: variants.size - matches.size }
+  return {
+    matched: matches.size,
+    unmatched: variants.size - matches.size,
+    timetableRows: times.length,
+  }
 }
