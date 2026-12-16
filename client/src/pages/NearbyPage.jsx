@@ -119,25 +119,31 @@ export default function NearbyPage() {
         </Link>
       </div>
       {!off && (
-        <div className="toolbar">
-          <Segmented label="View" options={VIEWS} value={view} onChange={setView} />
-          {view === 'route' && (
-            <Segmented label="Sort by" options={MODES} value={mode} onChange={setMode} />
+        <>
+          <div className="toolbar">
+            <Segmented label="View" options={VIEWS} value={view} onChange={setView} />
+            {!desktop && (
+              <button
+                type="button"
+                className="button"
+                aria-expanded={mapOpen}
+                onClick={() => setMapOpen(!mapOpen)}
+              >
+                {mapOpen ? 'Hide map' : 'Show map'}
+              </button>
+            )}
+          </div>
+          {!desktop && mapOpen && (
+            <div className="map-strip">
+              <LazyMap {...map} />
+            </div>
           )}
-        </div>
-      )}
-      {!desktop && !off && (
-        <div className="map-strip">
-          <button
-            type="button"
-            className="button"
-            aria-expanded={mapOpen}
-            onClick={() => setMapOpen(!mapOpen)}
-          >
-            {mapOpen ? 'Hide map' : 'Show map'}
-          </button>
-          {mapOpen && <LazyMap {...map} />}
-        </div>
+          {view === 'route' && (
+            <div className="toolbar">
+              <Segmented label="Sort by" options={MODES} value={mode} onChange={setMode} />
+            </div>
+          )}
+        </>
       )}
       {off && (
         <div className="notice">

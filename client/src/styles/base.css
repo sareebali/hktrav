@@ -302,7 +302,7 @@ input {
 }
 
 .scheduled-tag {
-  min-height: 32px;
+  min-height: var(--tap);
   padding: 0;
   border: 0;
   background: none;
@@ -590,12 +590,7 @@ section > h2 {
   padding-top: 0;
 }
 .map-strip {
-  display: grid;
-  gap: var(--space-2);
   padding: 0 var(--space-4) var(--space-2);
-}
-.map-strip .button {
-  justify-self: start;
 }
 .map-strip .map {
   height: 240px;
@@ -688,6 +683,11 @@ section > h2 {
   padding: var(--space-3) var(--space-4);
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .search-more {
+    display: none;
+  }
 }
 @media (min-width: 1024px) {
   .shell {

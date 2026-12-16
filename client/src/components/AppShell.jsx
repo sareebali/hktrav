@@ -16,8 +16,8 @@ export default function AppShell() {
     <div className="shell">
       {pathname !== '/search' && (
         <header className="topbar">
-          <Link to="/search" className="search-trigger">
-            Search route, place or stop
+          <Link to="/search" className="search-trigger" aria-label="Search route, place or stop">
+            Search<span className="search-more"> route, place or stop</span>
           </Link>
           {/^\/(route|stop)\//.test(pathname) && (
             <Link to="/" className="button icon-button" aria-label="Home" title="Home">

@@ -47,3 +47,18 @@ test('answers 502 when the feed is down and nothing is cached', async () => {
   expect(res.status).toBe(502)
   expect(res.body).toEqual({ error: 'Notices unavailable' })
 })
+
+test('turns character codes back into characters', async () => {
+  feed.mockImplementation(
+    async () =>
+      new Response(
+        `<body><message><msgID>1</msgID><EngShort>&amp;#039;Ma Wan&amp;#039; &amp;amp; Central</EngShort>
+         <ReferenceDate>2026/12/16 上午 12:05:00</ReferenceDate></message></body>`,
+      ),
+  )
+  const { body } = await api.get('/api/notices')
+  expect(body[0]).toMatchObject({
+    title: "'Ma Wan' & Central",
+    time: '2026-12-16T00:05:00+08:00',
+  })
+})

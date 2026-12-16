@@ -10,6 +10,7 @@ import { useApi } from '../hooks/useApi.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import { dropRepeats } from '../lib/nearby.js'
 import { metres } from '../lib/nearestStop.js'
 
 export default function StopPage() {
@@ -55,10 +56,11 @@ export default function StopPage() {
       <StaleNotice live={live} />
       {!cards.length && <EmptyState>No buses can be boarded here.</EmptyState>}
       <ul className={live.stale ? 'rows is-stale' : 'rows'}>
-        {cards.map((card) => (
+        {dropRepeats(cards, live.byKey).map((card) => (
           <li key={`${variantKey(card)}|${card.seq}`}>
             <RouteCard
               card={card}
+              detail={card.serviceType === 1 ? undefined : 'Special'}
               etas={live.byKey.get(targetKey(card))}
               unavailable={Boolean(live.error)}
             />

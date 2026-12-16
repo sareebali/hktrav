@@ -9,6 +9,13 @@ const TTL = 5 * 60 * 1000
 const parser = new XMLParser({ parseTagValue: false })
 let cache
 
+// The feed escapes some punctuation twice, leaving codes in the parsed text.
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+const unescape = (text) =>
+  text.replace(/&(#\d+|[a-z]+);/g, (code, name) =>
+    name[0] === '#' ? String.fromCodePoint(Number(name.slice(1))) : (NAMED[name] ?? code),
+  )
+
 // "2026/12/16 下午 10:59:08", Hong Kong time.
 function isoTime(text) {
   const [, y, mo, d, half, h, mi, s] = text.match(
@@ -26,8 +33,8 @@ async function readFeed() {
   return messages
     .map((m) => ({
       id: m.msgID,
-      title: (m.EngShort || m.EngText).trim().split('\n')[0].trim(),
-      body: (m.EngText || m.EngShort).trim(),
+      title: unescape(m.EngShort || m.EngText).trim().split('\n')[0].trim(),
+      body: unescape(m.EngText || m.EngShort).trim(),
       time: isoTime(m.ReferenceDate),
     }))
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time))
