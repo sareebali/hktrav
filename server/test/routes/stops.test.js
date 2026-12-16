@@ -23,6 +23,8 @@ test('returns nearby stops closest first with the routes to board', async () => 
       destination: 'STAR FERRY',
       operator: 'KMB',
       seq: 1,
+      partnerStopId: null,
+      partnerBound: null,
     },
   ])
   expect(body[1].routes.map((r) => r.seq)).toEqual([1])
@@ -43,4 +45,24 @@ test.each([{ lng: 114.17 }, { lat: 'x', lng: 114.17 }, { lat: '', lng: 114.17 }]
 test('rejects coordinates with trailing junk or at the poles', async () => {
   expect((await nearby({ lat: '22.28abc', lng: 114.17 })).status).toBe(400)
   expect((await nearby({ lat: 90, lng: 114.17 })).status).toBe(400)
+})
+
+test('leaves out the citybus copy of a joint route', async () => {
+  await pool.query(
+    `INSERT INTO route_stops (co, route, bound, service_type, seq, stop_id)
+     VALUES ('CTB', '101', 'O', 1, 1, 'D'), ('CTB', '101', 'O', 1, 2, 'D')`,
+  )
+  const { body } = await nearby({ lat: 22.3, lng: 114.17 })
+  expect(body.find((s) => s.stopId === 'D').routes.map((r) => r.route)).toEqual(['1'])
+})
+
+test('returns one stop with its routes', async () => {
+  const { body } = await api.get('/api/stops/kmb/A')
+  expect(body).toMatchObject({ co: 'KMB', stopId: 'A', name: 'MIDDLE ROAD', lat: 22.3 })
+  expect(body.routes.map((r) => r.route)).toEqual(['1A'])
+})
+
+test('404s on an unknown stop', async () => {
+  expect((await api.get('/api/stops/KMB/NOPE')).status).toBe(404)
+  expect((await api.get('/api/stops/XYZ/A')).status).toBe(404)
 })

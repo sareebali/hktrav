@@ -1,5 +1,6 @@
 import { Router } from 'express'
-import { compareVariants, variantColumns } from '../lib/variant.js'
+import { findPlaces } from '../lib/places.js'
+import { compareVariants, notCtbDuplicate, variantColumns } from '../lib/variant.js'
 
 const router = Router()
 export default router
@@ -17,7 +18,7 @@ router.get('/', async (req, res) => {
   const long = q.length >= 3
 
   const [byNumber] = await db.query(
-    `SELECT ${variantColumns} FROM routes r WHERE LOWER(r.route) LIKE ?`,
+    `SELECT ${variantColumns} FROM routes r WHERE LOWER(r.route) LIKE ? AND ${notCtbDuplicate}`,
     [`${like(q)}%`],
   )
   let routes = byNumber.sort(compareVariants).slice(0, 20)
@@ -27,7 +28,8 @@ router.get('/', async (req, res) => {
     const contains = `%${like(q)}%`
     const [byPlace] = await db.query(
       `SELECT ${variantColumns} FROM routes r
-       WHERE (LOWER(r.orig_en) LIKE ? OR LOWER(r.dest_en) LIKE ?) AND LOWER(r.route) NOT LIKE ?`,
+       WHERE (LOWER(r.orig_en) LIKE ? OR LOWER(r.dest_en) LIKE ?) AND LOWER(r.route) NOT LIKE ?
+         AND ${notCtbDuplicate}`,
       [contains, contains, `${like(q)}%`],
     )
     routes = routes.concat(byPlace.sort(compareVariants)).slice(0, 20)
@@ -36,7 +38,9 @@ router.get('/', async (req, res) => {
     const [names] = await db.query(
       `SELECT s.name_en AS name, COUNT(*) AS calls FROM stops s
        JOIN route_stops rs ON rs.co = s.co AND rs.stop_id = s.stop_id
-       WHERE LOWER(s.name_en) LIKE ? AND s.lat IS NOT NULL
+       JOIN routes r ON r.co = rs.co AND r.route = rs.route AND r.bound = rs.bound
+         AND r.service_type = rs.service_type
+       WHERE LOWER(s.name_en) LIKE ? AND s.lat IS NOT NULL AND ${notCtbDuplicate}
        GROUP BY s.name_en ORDER BY calls DESC, s.name_en LIMIT ${STOP_NAMES}`,
       [contains],
     )
@@ -47,7 +51,7 @@ router.get('/', async (req, res) => {
          JOIN route_stops rs ON rs.co = s.co AND rs.stop_id = s.stop_id
          JOIN routes r ON r.co = rs.co AND r.route = rs.route AND r.bound = rs.bound
            AND r.service_type = rs.service_type
-         WHERE s.name_en IN (?) AND s.lat IS NOT NULL ORDER BY s.stop_id`,
+         WHERE s.name_en IN (?) AND s.lat IS NOT NULL AND ${notCtbDuplicate} ORDER BY s.stop_id`,
         [names.map((n) => n.name)],
       )
       const byName = Map.groupBy(calls, (c) => c.name)
@@ -77,5 +81,16 @@ router.get('/', async (req, res) => {
     }
   }
 
-  res.json({ routes, stops })
+  let places = []
+  let placesError
+  if (long && !byNumber.some((r) => r.route.toLowerCase() === q.toLowerCase())) {
+    try {
+      places = await findPlaces(q)
+    } catch (err) {
+      console.error(err)
+      placesError = true
+    }
+  }
+
+  res.json({ routes, stops, places, placesError })
 })

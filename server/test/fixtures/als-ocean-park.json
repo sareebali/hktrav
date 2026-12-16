@@ -1,0 +1,135 @@
+{
+  "RequestAddress": {
+    "AddressLine": [
+      "ocean park"
+    ]
+  },
+  "SuggestedAddress": [
+    {
+      "Address": {
+        "PremisesAddress": {
+          "EngPremisesAddress": {
+            "BuildingName": "OCEAN PARK",
+            "EngStreet": {
+              "StreetName": "WONG CHUK HANG ROAD",
+              "BuildingNoFrom": "180"
+            },
+            "EngDistrict": {
+              "DcDistrict": "SOUTHERN DISTRICT"
+            },
+            "Region": "HK"
+          },
+          "ChiPremisesAddress": {
+            "Region": "香港",
+            "ChiDistrict": {
+              "DcDistrict": "南區"
+            },
+            "ChiStreet": {
+              "StreetName": "黃竹坑道",
+              "BuildingNoFrom": "180"
+            },
+            "BuildingName": "海洋公園"
+          },
+          "GeoAddress": "3603211884T20101011",
+          "GeospatialInformation": {
+            "Northing": "811884",
+            "Easting": "836032",
+            "Latitude": "22.24571",
+            "Longitude": "114.17458"
+          }
+        }
+      },
+      "ValidationInformation": {
+        "Score": 55.36
+      }
+    },
+    {
+      "Address": {
+        "PremisesAddress": {
+          "EngPremisesAddress": {
+            "BuildingName": "BARRACK BLOCK A EAST WING",
+            "EngEstate": {
+              "EstateName": "HONG KONG POLICE COLLEGE"
+            },
+            "EngStreet": {
+              "StreetName": "OCEAN PARK ROAD",
+              "BuildingNoFrom": "18"
+            },
+            "EngDistrict": {
+              "DcDistrict": "SOUTHERN DISTRICT"
+            },
+            "Region": "HK"
+          },
+          "ChiPremisesAddress": {
+            "Region": "香港",
+            "ChiDistrict": {
+              "DcDistrict": "南區"
+            },
+            "ChiStreet": {
+              "StreetName": "海洋公園道",
+              "BuildingNoFrom": "18"
+            },
+            "ChiEstate": {
+              "EstateName": "香港警察學院"
+            },
+            "BuildingName": "Ａ座東翼"
+          },
+          "GeoAddress": "3573712053T20050430",
+          "GeospatialInformation": {
+            "Northing": "812053",
+            "Easting": "835737",
+            "Latitude": "22.24724",
+            "Longitude": "114.17172"
+          }
+        }
+      },
+      "ValidationInformation": {
+        "Score": 50.59
+      }
+    },
+    {
+      "Address": {
+        "PremisesAddress": {
+          "EngPremisesAddress": {
+            "BuildingName": "BARRACK BLOCK A WEST WING",
+            "EngEstate": {
+              "EstateName": "HONG KONG POLICE COLLEGE"
+            },
+            "EngStreet": {
+              "StreetName": "OCEAN PARK ROAD",
+              "BuildingNoFrom": "18"
+            },
+            "EngDistrict": {
+              "DcDistrict": "SOUTHERN DISTRICT"
+            },
+            "Region": "HK"
+          },
+          "ChiPremisesAddress": {
+            "Region": "香港",
+            "ChiDistrict": {
+              "DcDistrict": "南區"
+            },
+            "ChiStreet": {
+              "StreetName": "海洋公園道",
+              "BuildingNoFrom": "18"
+            },
+            "ChiEstate": {
+              "EstateName": "香港警察學院"
+            },
+            "BuildingName": "Ａ座西翼"
+          },
+          "GeoAddress": "3572212062T20050430",
+          "GeospatialInformation": {
+            "Northing": "812062",
+            "Easting": "835722",
+            "Latitude": "22.24732",
+            "Longitude": "114.17158"
+          }
+        }
+      },
+      "ValidationInformation": {
+        "Score": 50.59
+      }
+    }
+  ]
+}

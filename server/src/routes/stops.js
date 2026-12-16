@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { haversine } from '../lib/geo.js'
-import { compareVariants, variantColumns } from '../lib/variant.js'
+import { compareVariants, notCtbDuplicate, variantColumns } from '../lib/variant.js'
 
 const router = Router()
 export default router
@@ -30,27 +30,47 @@ router.get('/nearby', async (req, res) => {
     .slice(0, 40)
   if (!stops.length) return res.json([])
 
-  // A route's final stop is left out: there is nothing to board there.
-  const [rows] = await db.query(
-    `SELECT ${variantColumns}, rs.seq, rs.stop_id AS stopId
-     FROM route_stops rs
-     JOIN routes r ON r.co = rs.co AND r.route = rs.route AND r.bound = rs.bound
-       AND r.service_type = rs.service_type
-     WHERE (rs.co, rs.stop_id) IN (?)
-       AND rs.seq < (SELECT MAX(l.seq) FROM route_stops l WHERE l.co = rs.co
-         AND l.route = rs.route AND l.bound = rs.bound AND l.service_type = rs.service_type)`,
-    [stops.map((s) => [s.co, s.stopId])],
-  )
-  const routes = Map.groupBy(rows.sort(compareVariants), (r) => `${r.co}|${r.stopId}`)
+  const routes = await routesAt(db, stops)
 
   res.json(
     stops.flatMap((stop) => {
       const here = routes.get(`${stop.co}|${stop.stopId}`)
       if (!here) return []
-      const list = here.map(({ co, route, bound, serviceType, destination, operator, seq }) => {
-        return { co, route, bound, serviceType, destination, operator, seq }
-      })
-      return [{ ...stop, routes: list }]
+      return [{ ...stop, routes: here }]
     }),
   )
 })
+
+router.get('/:co/:stopId', async (req, res) => {
+  const db = req.app.locals.db
+  const [[stop]] = await db.query(
+    `SELECT co, stop_id AS stopId, name_en AS name, lat, lng FROM stops
+     WHERE co = ? AND stop_id = ?`,
+    [req.params.co.toUpperCase(), req.params.stopId],
+  )
+  if (!stop) return res.status(404).json({ error: 'Stop not found' })
+  const routes = await routesAt(db, [stop])
+  res.json({ ...stop, routes: routes.get(`${stop.co}|${stop.stopId}`) ?? [] })
+})
+
+// A route's final stop is left out: there is nothing to board there.
+async function routesAt(db, stops) {
+  const [rows] = await db.query(
+    `SELECT ${variantColumns}, rs.seq, rs.stop_id AS stopId,
+       rs.partner_stop_id AS partnerStopId, rs.partner_bound AS partnerBound
+     FROM route_stops rs
+     JOIN routes r ON r.co = rs.co AND r.route = rs.route AND r.bound = rs.bound
+       AND r.service_type = rs.service_type
+     WHERE (rs.co, rs.stop_id) IN (?) AND ${notCtbDuplicate}
+       AND rs.seq < (SELECT MAX(l.seq) FROM route_stops l WHERE l.co = rs.co
+         AND l.route = rs.route AND l.bound = rs.bound AND l.service_type = rs.service_type)`,
+    [stops.map((s) => [s.co, s.stopId])],
+  )
+  const list = rows.sort(compareVariants).map((r) => {
+    const { co, route, bound, serviceType, destination, operator, seq, stopId } = r
+    const { partnerStopId, partnerBound } = r
+    const entry = { co, route, bound, serviceType, destination, operator, seq }
+    return [`${co}|${stopId}`, { ...entry, partnerStopId, partnerBound }]
+  })
+  return new Map([...Map.groupBy(list, ([key]) => key)].map(([k, v]) => [k, v.map(([, e]) => e)]))
+}

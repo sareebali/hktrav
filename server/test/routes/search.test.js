@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import request from 'supertest'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { createApp } from '../../src/api.js'
 import { testPool } from '../helpers/db.js'
 import { seed } from '../helpers/seed.js'
@@ -7,14 +8,20 @@ import { seed } from '../helpers/seed.js'
 const pool = await testPool()
 const api = request(createApp({ db: pool }))
 const search = (q) => api.get('/api/search').query({ q })
+const als = JSON.parse(readFileSync(new URL('../fixtures/als-ocean-park.json', import.meta.url)))
+const lookup = vi.fn()
 beforeAll(() => seed(pool))
+beforeEach(() => {
+  lookup.mockReset().mockImplementation(async () => Response.json({ SuggestedAddress: [] }))
+  vi.stubGlobal('fetch', lookup)
+})
 afterAll(() => pool.end())
 
 test('ranks route numbers that start with the query', async () => {
   const { body } = await search(' 1a ')
   expect(body.routes[0].route).toBe('1A')
   const numbers = (await search('1')).body
-  expect(numbers.routes.map((r) => r.route)).toEqual(['1', '1', '1A', '1A', '10', '101', '101'])
+  expect(numbers.routes.map((r) => r.route)).toEqual(['1', '1', '1A', '1A', '10', '101'])
   expect(numbers.stops).toEqual([])
 })
 
@@ -28,7 +35,7 @@ test('finds destinations and stops by name', async () => {
 
 test('treats wildcard characters literally', async () => {
   const { body } = await search('%%%')
-  expect(body).toEqual({ routes: [], stops: [] })
+  expect(body).toEqual({ routes: [], stops: [], places: [] })
 })
 
 test('rejects an empty query', async () => {
@@ -68,4 +75,30 @@ test('caps short queries at 20 routes', async () => {
   await pool.query('INSERT INTO routes (co, route, bound, service_type, orig_en, dest_en, operator) VALUES ?', [rows])
   const { body } = await search('9')
   expect(body.routes).toHaveLength(20)
+})
+
+test('looks up places for longer text', async () => {
+  lookup.mockImplementation(async () => Response.json(als))
+  const { body } = await search('ocean')
+  expect(body.places[0]).toEqual({
+    name: 'OCEAN PARK',
+    address: '180 WONG CHUK HANG ROAD, SOUTHERN DISTRICT',
+    lat: 22.24571,
+    lng: 114.17458,
+  })
+  await search('ocean')
+  expect(lookup).toHaveBeenCalledTimes(1)
+})
+
+test('skips the place lookup for short text and exact route numbers', async () => {
+  await search('1')
+  await search('101')
+  expect(lookup).not.toHaveBeenCalled()
+})
+
+test('still answers when the place lookup fails', async () => {
+  lookup.mockRejectedValue(new Error('down'))
+  const res = await search('wong chuk hang')
+  expect(res.status).toBe(200)
+  expect(res.body).toMatchObject({ places: [], placesError: true })
 })
