@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { formatClock, targetKey } from '../api/eta.js'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
+import LocationOff from '../components/LocationOff.jsx'
 import RouteCard from '../components/RouteCard.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import Spinner from '../components/Spinner.jsx'
@@ -39,7 +40,8 @@ export default function NearbyPage() {
     }
   }, [nearby.data, chosen])
 
-  const old = !nearby.data && !chosen && cached
+  const off = Boolean(geo.error) && !chosen
+  const old = !nearby.data && !chosen && !off && cached
   const stops = nearby.data ?? (old ? cached.stops : null)
   const cards = stops ? groupByRoute(stops) : []
   const visible = cards
@@ -79,7 +81,7 @@ export default function NearbyPage() {
         </div>
       </div>
 
-      {geo.error && !chosen && (
+      {off && (
         <div className="notice">
           <p>We can&rsquo;t see your location. Turn it on, or look up where you are.</p>
           <button type="button" className="button" onClick={geo.refresh}>
@@ -90,6 +92,7 @@ export default function NearbyPage() {
           </Link>
         </div>
       )}
+      {off && <LocationOff />}
       {nearby.error && (
         <ErrorState message="Couldn’t load nearby stops." onRetry={nearby.retry} />
       )}

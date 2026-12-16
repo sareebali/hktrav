@@ -115,3 +115,21 @@ test('shows the last results while the service is unreachable', async () => {
   expect(screen.getByText(/Saved results from \d\d:\d\d/)).toBeInTheDocument()
   expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
 })
+
+test('offers saved buses and busy places when location is off', async () => {
+  geolocation((ok, fail) => fail({ code: 1 }))
+  api([])
+  localStorage.setItem('nearby:v1', JSON.stringify({ at: Date.now(), stops: stops(1) }))
+  localStorage.setItem(
+    'favourites:v1',
+    JSON.stringify([{ ...stops(1)[0].routes[0], id: 'x', stopId: 'S0', stopName: 'MY STOP' }]),
+  )
+  show()
+  expect(screen.getByRole('heading', { name: 'Saved buses' })).toBeInTheDocument()
+  expect(await screen.findByText('MY STOP')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Mong Kok' })).toHaveAttribute(
+    'href',
+    '/?lat=22.3193&lng=114.1694&name=Mong+Kok',
+  )
+  expect(screen.queryByText(/Saved results from/)).not.toBeInTheDocument()
+})

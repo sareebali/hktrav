@@ -3,6 +3,7 @@ import { formatClock, targetKey } from '../api/eta.js'
 import { useFavourites } from '../hooks/useFavourites.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { Countdown } from './Countdown.jsx'
+import ScheduledNote from './ScheduledNote.jsx'
 import Spinner from './Spinner.jsx'
 import StaleNotice from './StaleNotice.jsx'
 import Star from './Star.jsx'
@@ -25,6 +26,7 @@ function StopDetail({ variant, stop }) {
             <span key={i}>
               <Countdown eta={eta} small={i > 0} />
               {eta?.eta && <span className="row-detail">{formatClock(eta.eta)}</span>}
+              {eta?.eta && /scheduled/i.test(eta.remark) && <ScheduledNote />}
             </span>
           ))
         ) : (

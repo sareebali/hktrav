@@ -11,6 +11,13 @@ export default function AppShell() {
           <Link to="/search" className="search-trigger">
             Search route, place or stop
           </Link>
+          {pathname.startsWith('/route/') && (
+            <Link to="/" className="button icon-button" aria-label="Home" title="Home">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 11l8-7 8 7M6 10v10h12V10" />
+              </svg>
+            </Link>
+          )}
           <RefreshButton />
           <ThemeToggle />
         </header>

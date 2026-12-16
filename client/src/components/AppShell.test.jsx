@@ -37,3 +37,14 @@ test('the top refresh button fetches live times again, spinning until they arriv
   await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'false'))
   window.history.pushState({}, '', '/')
 })
+
+test('a route page has a home button in the sticky top bar', () => {
+  vi.stubGlobal('fetch', () => new Promise(() => {}))
+  window.history.pushState({}, '', '/route/KMB/1/O/1')
+  const { unmount } = render(<App />)
+  expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
+  unmount()
+  window.history.pushState({}, '', '/')
+  render(<App />)
+  expect(screen.queryByRole('link', { name: 'Home' })).not.toBeInTheDocument()
+})

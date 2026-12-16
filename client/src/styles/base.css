@@ -98,6 +98,12 @@ input {
 
 .search-trigger {
   flex: 1;
+  min-width: 0;
+  display: block;
+  line-height: calc(var(--tap) - 2px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--muted);
   text-decoration: none;
 }
@@ -278,6 +284,41 @@ input {
 
 .approach-mark-later {
   background: var(--surface);
+}
+
+.scheduled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.rows .scheduled {
+  padding: 0 var(--space-4) var(--space-2) calc(var(--space-4) + 4.25rem + var(--space-3));
+}
+
+.scheduled-tag {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-s);
+  color: var(--muted);
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.scheduled-help {
+  flex-basis: 100%;
+  max-width: 16rem;
+  font-size: var(--text-s);
+}
+
+.places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-4);
 }
 
 .badge {
