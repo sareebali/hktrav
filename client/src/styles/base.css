@@ -600,6 +600,18 @@ section > h2 {
 .map-strip .map {
   height: 240px;
 }
+.timetable {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.timetable ul {
+  padding: 0 var(--space-4);
+}
+.toast {
+  align-self: center;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
 @media (min-width: 1024px) {
   .shell {
     display: grid;

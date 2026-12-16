@@ -4,9 +4,11 @@ import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import MapPane, { LazyMap } from '../components/MapPane.jsx'
 import OperatorBadge from '../components/OperatorBadge.jsx'
+import ShareButton from '../components/ShareButton.jsx'
 import Sheet from '../components/Sheet.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import StopTimeline from '../components/StopTimeline.jsx'
+import Timetable from '../components/Timetable.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
@@ -25,6 +27,7 @@ function RouteView() {
   const desktop = useMediaQuery('(min-width: 1024px)')
   const [tapped, setTapped] = useState(null)
   const [mapOpen, setMapOpen] = useState(false)
+  const [timesOpen, setTimesOpen] = useState(false)
 
   if ([400, 404].includes(detail.error?.status)) return <EmptyState>Route not found.</EmptyState>
   if (detail.error) {
@@ -87,6 +90,15 @@ function RouteView() {
               Map
             </button>
           )}
+          <button
+            type="button"
+            className="button"
+            aria-expanded={timesOpen}
+            onClick={() => setTimesOpen(!timesOpen)}
+          >
+            Timetable
+          </button>
+          <ShareButton title={`${data.route} to ${data.destination}`} />
         </div>
         {sameWay.length > 1 && (
           <nav className="segmented" aria-label="Variants">
@@ -104,6 +116,9 @@ function RouteView() {
         )}
       </div>
 
+      {timesOpen && (
+        <Timetable path={`/api/routes/${co}/${route}/${bound}/${serviceType}/timetable`} />
+      )}
       <MapPane {...map} />
       {!desktop && mapOpen && (
         <Sheet label="Route map" onClose={() => setMapOpen(false)}>

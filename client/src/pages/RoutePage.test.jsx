@@ -23,8 +23,11 @@ const stops = [1, 2, 3].map((seq) => ({
   fare: seq === 3 ? null : 6.7,
 }))
 
-function serve({ variants = [variant], eta = 2, remark = '' } = {}) {
+const noTimes = { WD: [], SAT: [], SUN: [] }
+
+function serve({ variants = [variant], eta = 2, remark = '', timetable = noTimes } = {}) {
   vi.stubGlobal('fetch', async (url) => {
+    if (url.endsWith('/timetable')) return Response.json(timetable)
     if (url === '/api/routes/KMB/1A') return Response.json({ variants })
     if (url.startsWith('/api/routes/')) return Response.json({ ...variant, stops })
     const time = eta === null ? null : new Date(Date.now() + eta * 60000).toISOString()
@@ -124,4 +127,50 @@ test('says so when the route does not exist', async () => {
   show()
   expect(await screen.findByText('Route not found.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+})
+
+test('shows the timetable when asked, wrapping times past midnight', async () => {
+  serve({
+    timetable: {
+      WD: [{ start: '07:12', end: '07:39', headwayMin: 9 }],
+      SAT: [{ start: '25:10', end: null, headwayMin: null }],
+      SUN: [],
+    },
+  })
+  show('?stop=1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Timetable' }))
+  expect(await screen.findByText('07:12–07:39 · every 9 min')).toBeInTheDocument()
+  expect(screen.getByText('01:10')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Sun & public holidays' })).toBeInTheDocument()
+  expect(screen.getAllByText('No service listed')).toHaveLength(1)
+})
+
+test('says when there is no timetable', async () => {
+  serve()
+  show('?stop=1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Timetable' }))
+  expect(await screen.findByText('Timetable not available')).toBeInTheDocument()
+})
+
+test('copies the link where the device has no share menu', async () => {
+  const writeText = vi.fn(async () => {})
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  serve()
+  show('?stop=1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
+  expect(await screen.findByText('Link copied')).toBeInTheDocument()
+  expect(writeText).toHaveBeenCalledWith(window.location.href)
+})
+
+test('uses the share menu where there is one', async () => {
+  const share = vi.fn(async () => {})
+  Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+  serve()
+  show('?stop=1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
+  expect(share).toHaveBeenCalledWith({
+    title: '1A to STAR FERRY',
+    url: window.location.href,
+  })
+  delete navigator.share
 })
