@@ -10,6 +10,10 @@
   color-scheme: dark;
 }
 
+html {
+  /* The app handles pull-to-refresh itself, without reloading the page. */
+  overscroll-behavior-y: contain;
+}
 body {
   margin: 0;
   background: var(--ground);
@@ -567,6 +571,34 @@ input {
 }
 .is-stale .approach-mark-later {
   background: var(--surface);
+}
+h2 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink);
+  font-size: var(--text-m);
+}
+section > h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: 0;
+}
+.toolbar + .toolbar {
+  padding-top: 0;
+}
+.map-strip {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-2);
+}
+.map-strip .button {
+  justify-self: start;
+}
+.map-strip .map {
+  height: 240px;
 }
 @media (min-width: 1024px) {
   .shell {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { PaneContext } from '../lib/pane.js'
+import { usePullToRefresh } from '../lib/pull.js'
 import RefreshButton from './RefreshButton.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 
@@ -9,6 +10,7 @@ export default function AppShell() {
   const { pathname } = useLocation()
   const desktop = useMediaQuery('(min-width: 1024px)')
   const [pane, setPane] = useState(null)
+  usePullToRefresh()
   return (
     <div className="shell">
       {pathname !== '/search' && (

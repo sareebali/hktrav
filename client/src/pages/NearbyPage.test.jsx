@@ -56,7 +56,7 @@ test('offers search when location is denied', () => {
   show()
   expect(screen.getByRole('link', { name: 'Search a place or stop' })).toHaveAttribute(
     'href',
-    '/search',
+    '/search?pick=nearby',
   )
   expect(screen.getByRole('button', { name: 'Use my location' })).toBeInTheDocument()
 })
@@ -79,7 +79,9 @@ test('shows cards with walking distance, countdown and a focused route link', as
     'href',
     '/route/KMB/1/O/1?stop=1',
   )
-  await waitFor(() => expect(screen.getByRole('link')).toHaveTextContent('3 min'))
+  await waitFor(() =>
+    expect(screen.getByRole('link', { name: /to END 0/ })).toHaveTextContent('3 min'),
+  )
 })
 
 test('fetches times for the first 20 cards only, then more on request', async () => {
@@ -88,9 +90,9 @@ test('fetches times for the first 20 cards only, then more on request', async ()
   show()
   const etaCalls = () => fetch.mock.calls.filter(([url]) => url.includes('stop-eta')).length
   await waitFor(() => expect(etaCalls()).toBe(20))
-  expect(screen.getAllByRole('link')).toHaveLength(20)
+  expect(screen.getAllByRole('link', { name: /to END/ })).toHaveLength(20)
   fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
-  expect(screen.getAllByRole('link')).toHaveLength(25)
+  expect(screen.getAllByRole('link', { name: /to END/ })).toHaveLength(25)
 })
 
 test('centres on a chosen stop without asking for location', async () => {
@@ -132,4 +134,27 @@ test('offers saved buses and busy places when location is off', async () => {
     '/?lat=22.3193&lng=114.1694&name=Mong+Kok',
   )
   expect(screen.queryByText(/Saved results from/)).not.toBeInTheDocument()
+})
+
+test('lists stops nearest first, each with its routes', async () => {
+  located()
+  api(stops(2).reverse())
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'By stop' }))
+  const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+  expect(headings).toEqual(['STOP 0120 m', 'STOP 1121 m'])
+  expect(screen.getByRole('link', { name: /STOP 0/ })).toHaveAttribute('href', '/stop/KMB/S0')
+  expect(screen.queryByRole('button', { name: 'Soonest' })).not.toBeInTheDocument()
+})
+
+test('offers to change the location and to show the map', async () => {
+  located()
+  api(stops(1))
+  show()
+  expect(screen.getByRole('link', { name: 'Change location' })).toHaveAttribute(
+    'href',
+    '/search?pick=nearby',
+  )
+  const toggle = screen.getByRole('button', { name: 'Show map' })
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
 })
