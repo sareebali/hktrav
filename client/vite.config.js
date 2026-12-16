@@ -49,5 +49,9 @@ export default defineConfig({
     }),
   ],
   server: { proxy: { '/api': 'http://localhost:3001' } },
-  test: { environment: 'jsdom', setupFiles: './src/test/setup.js' },
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.js',
+    include: ['src/**/*.test.{js,jsx}'],
+  },
 })

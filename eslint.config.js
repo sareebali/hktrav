@@ -21,4 +21,9 @@ export default [
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: { 'react/jsx-uses-vars': 'error', ...hooks.configs.recommended.rules },
   },
+  {
+    // Some end-to-end steps run inside the page.
+    files: ['client/e2e/**/*.js'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
 ]
