@@ -19,9 +19,9 @@ function Where() {
   const { pathname, search } = useLocation()
   return <output>{pathname + search}</output>
 }
-const show = () =>
+const show = (url = '/search') =>
   render(
-    <MemoryRouter initialEntries={['/search']}>
+    <MemoryRouter initialEntries={[url]}>
       <SearchPage />
       <Where />
     </MemoryRouter>,
@@ -48,7 +48,7 @@ test('adds destination and stop matches from the server', async () => {
   type('star')
   expect(await screen.findByRole('option', { name: /STAR FERRY PIER/ })).toHaveAttribute(
     'href',
-    '/?lat=22.2938&lng=114.1687&name=STAR+FERRY+PIER',
+    '/stop/KMB/S',
   )
   expect(screen.getByRole('option', { name: /1A/ })).toBeInTheDocument()
 })
@@ -85,7 +85,7 @@ test('says when nothing matches', async () => {
   server({ routes: [], stops: [] })
   show()
   type('zzz')
-  expect(await screen.findByText('No routes or stops match “zzz”.')).toBeInTheDocument()
+  expect(await screen.findByText('No routes, stops or places match “zzz”.')).toBeInTheDocument()
 })
 
 test('offers retry when the server fails and nothing is cached', async () => {
@@ -133,4 +133,58 @@ test('escape leaves for the home page when search was the first page', () => {
   )
   fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })
   expect(screen.getByRole('status', { name: '' })).toHaveTextContent(/^\/$/)
+})
+
+const park = { name: 'OCEAN PARK', address: 'SOUTHERN', lat: 22.2457, lng: 114.1746 }
+
+test('lists places that open the buses near them', async () => {
+  cache([])
+  server({ routes: [], stops: [], places: [park] })
+  show()
+  type('ocean')
+  expect(await screen.findByRole('option', { name: /OCEAN PARK/ })).toHaveAttribute(
+    'href',
+    '/?lat=22.2457&lng=114.1746&name=OCEAN+PARK',
+  )
+})
+
+test('picks a destination for the planner, keeping the other end', async () => {
+  cache([route('1A', 'STAR FERRY')])
+  server({ routes: [route('1A', 'STAR FERRY')], stops: [], places: [park] })
+  show('/search?pick=to&fromLat=22.3&fromLng=114.17&fromName=Home')
+  type('ocean')
+  fireEvent.click(await screen.findByRole('option', { name: /OCEAN PARK/ }))
+  expect(screen.getByRole('status', { name: '' })).toHaveTextContent(
+    '/plan?fromLat=22.3&fromLng=114.17&fromName=Home&toLat=22.2457&toLng=114.1746&toName=OCEAN+PARK',
+  )
+})
+
+test('offers only locations while picking one', async () => {
+  cache([route('1A', 'STAR FERRY')])
+  server({ routes: [route('1A', 'STAR FERRY')], stops: [], places: [] })
+  show('/search?pick=nearby')
+  type('1a')
+  expect(await screen.findByText(/No stops or places match/)).toBeInTheDocument()
+  expect(screen.queryByRole('option')).not.toBeInTheDocument()
+})
+
+test('warns when places could not be looked up', async () => {
+  cache([])
+  server({ routes: [], stops: [], places: [], placesError: true })
+  show()
+  type('ocean')
+  expect(await screen.findByText('Places couldn’t be searched just now.')).toBeInTheDocument()
+})
+
+test('offers saved buses before anything is typed', () => {
+  cache([])
+  localStorage.setItem(
+    'favourites:v1',
+    JSON.stringify([{ ...route('1A', 'STAR FERRY'), id: 'x', seq: 4, stopName: 'MIDDLE ROAD' }]),
+  )
+  show()
+  expect(screen.getByRole('option', { name: /MIDDLE ROAD/ })).toHaveAttribute(
+    'href',
+    '/route/KMB/1A/O/1?stop=4',
+  )
 })

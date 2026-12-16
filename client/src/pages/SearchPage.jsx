@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { variantKey } from '../api/eta.js'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
+import MapPane from '../components/MapPane.jsx'
 import OperatorBadge from '../components/OperatorBadge.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import Spinner from '../components/Spinner.jsx'
 import { useApi } from '../hooks/useApi.js'
+import { useFavourites } from '../hooks/useFavourites.js'
 import { useRecentSearches } from '../hooks/useRecentSearches.js'
 import { useRouteList } from '../hooks/useRouteList.js'
 
@@ -19,20 +21,52 @@ const routeItem = (r) => ({
   operator: r.operator,
 })
 
+const savedItem = (f) => ({
+  key: f.id,
+  to: `/route/${f.co}/${f.route}/${f.bound}/${f.serviceType}?stop=${f.seq}`,
+  number: f.route,
+  title: `to ${f.destination}`,
+  detail: f.stopName,
+  operator: f.operator,
+})
+
 const stopItem = (s) => ({
   key: `${s.co}|${s.stopId}`,
-  to: `/?${new URLSearchParams({ lat: s.lat, lng: s.lng, name: s.name })}`,
+  to: `/stop/${s.co}/${s.stopId}`,
   title: s.name,
-  detail: 'Buses near this stop',
+  detail: 'Bus stop',
+  location: { name: s.name, lat: s.lat, lng: s.lng },
 })
+
+const placeItem = (p) => ({
+  key: `place|${p.lat}|${p.lng}|${p.name}`,
+  to: `/?${new URLSearchParams({ lat: p.lat, lng: p.lng, name: p.name })}`,
+  title: p.name,
+  detail: p.address,
+  location: { name: p.name, lat: p.lat, lng: p.lng },
+})
+
+// Where a picked location goes: the nearby list, or one end of a journey.
+function pickTarget(params, pick, { name, lat, lng }) {
+  if (pick === 'nearby') return `/?${new URLSearchParams({ lat, lng, name })}`
+  const next = new URLSearchParams(params)
+  next.delete('pick')
+  next.set(`${pick}Lat`, lat)
+  next.set(`${pick}Lng`, lng)
+  next.set(`${pick}Name`, name)
+  return `/plan?${next}`
+}
 
 export default function SearchPage() {
   const navigate = useNavigate()
   const { key } = useLocation()
+  const [params] = useSearchParams()
+  const pick = ['nearby', 'from', 'to'].find((p) => p === params.get('pick'))
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(-1)
   const recent = useRecentSearches()
+  const favourites = useFavourites()
   const routeList = useRouteList()
   const q = text.trim()
 
@@ -47,7 +81,10 @@ export default function SearchPage() {
   const failed = query === q && server.error
   const waiting = Boolean(q) && !found && !failed
 
-  let sections = [['Recent', recent.items]]
+  let sections = [
+    ['Recent', recent.items],
+    ['Saved buses', favourites.items.map(savedItem)],
+  ]
   if (q) {
     const local = routeList.filter((r) => r.route.startsWith(q.toUpperCase())).slice(0, 20)
     const routes = new Map([...local, ...(found?.routes ?? [])].map((r) => [variantKey(r), r]))
@@ -58,10 +95,21 @@ export default function SearchPage() {
     sections = [
       ['Routes', direct.map(routeItem)],
       ['Stops', (found?.stops ?? []).filter((s) => s.lat !== null).map(stopItem)],
+      ['Places', (found?.places ?? []).map(placeItem)],
       ['Routes passing these stops', passing.map(routeItem)],
     ]
   }
+  if (pick) {
+    sections = sections.map(([heading, items]) => [
+      heading,
+      items
+        .filter((item) => item.location)
+        .map((item) => ({ ...item, to: pickTarget(params, pick, item.location) })),
+    ])
+  }
   const results = sections.flatMap(([, items]) => items)
+  // A picked location is a step towards something else, not a visit worth remembering.
+  const remember = (item) => !pick && recent.add(item)
 
   const onKeyDown = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -70,19 +118,21 @@ export default function SearchPage() {
       setActive((i) => Math.max(0, Math.min(i + step, results.length - 1)))
     } else if (e.key === 'Enter' && results.length) {
       const item = results[Math.max(active, 0)]
-      recent.add(item)
-      navigate(item.to)
+      remember(item)
+      navigate(item.to, { replace: Boolean(pick) })
     } else if (e.key === 'Escape') {
       // Nothing to go back to when search was the first page opened.
       navigate(key === 'default' ? '/' : -1)
     }
   }
 
+  const noun = pick ? 'Stop or place' : 'Route, destination, stop or place'
   return (
     <>
+      <MapPane />
       <div className="search-field">
         <label className="visually-hidden" htmlFor="search">
-          Search route, place or stop
+          {pick ? 'Choose a location' : 'Search route, place or stop'}
         </label>
         <input
           id="search"
@@ -94,7 +144,7 @@ export default function SearchPage() {
           inputMode="search"
           autoComplete="off"
           autoFocus
-          placeholder="Route number, destination or stop"
+          placeholder={noun}
           value={text}
           onChange={(e) => {
             setText(e.target.value)
@@ -121,7 +171,8 @@ export default function SearchPage() {
                           role="option"
                           aria-selected={index === active}
                           to={item.to}
-                          onClick={() => recent.add(item)}
+                          replace={Boolean(pick)}
+                          onClick={() => remember(item)}
                         >
                           <span className="route-number">{item.number}</span>
                           <span>
@@ -151,7 +202,12 @@ export default function SearchPage() {
       {failed && results.length > 0 && (
         <p className="stale">Showing route numbers only; search isn’t responding.</p>
       )}
-      {found && !results.length && <EmptyState>No routes or stops match “{q}”.</EmptyState>}
+      {found?.placesError && <p className="stale">Places couldn’t be searched just now.</p>}
+      {found && !results.length && (
+        <EmptyState>
+          No {pick ? 'stops or places' : 'routes, stops or places'} match “{q}”.
+        </EmptyState>
+      )}
     </>
   )
 }
