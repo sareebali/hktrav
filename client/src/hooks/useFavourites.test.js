@@ -48,3 +48,11 @@ test('survives corrupt or blocked storage', () => {
   expect(ids(hook)).toEqual(['a'])
   blocked.mockRestore()
 })
+
+test('reads buses saved before ids carried the stop position', () => {
+  const old = { id: 'KMB|1A|O|1|S2', stopId: 'S2', seq: 2 }
+  localStorage.setItem('favourites:v1', JSON.stringify([old, { ...old, id: 'KMB|1A|O|1|S2|2' }]))
+  const { result } = renderHook(() => useFavourites())
+  expect(result.current.items.map((i) => i.id)).toEqual(['KMB|1A|O|1|S2|2'])
+  expect(result.current.has('KMB|1A|O|1|S2|2')).toBe(true)
+})

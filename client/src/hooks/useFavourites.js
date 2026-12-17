@@ -2,7 +2,16 @@ import { useCallback, useEffect, useState } from 'react'
 import { load, save } from '../lib/storage.js'
 
 const KEY = 'favourites:v1'
-const read = () => load(KEY, [], Array.isArray)
+// Early ids had no stop position, so the same stop would be offered for saving again.
+const upgrade = (item) =>
+  item.seq != null && item.id?.split('|').length === 5
+    ? { ...item, id: `${item.id}|${item.seq}` }
+    : item
+
+const read = () => {
+  const items = load(KEY, [], Array.isArray).map(upgrade)
+  return [...new Map(items.map((i) => [i.id, i])).values()]
+}
 
 export function useFavourites() {
   const [items, setItems] = useState(read)
