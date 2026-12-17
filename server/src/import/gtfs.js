@@ -174,6 +174,8 @@ async function apply(pool, gtfs, fares, schedules) {
         [updates.slice(i, i + 1000)],
       )
     }
+    // Labels carried over from the last import don't outlive their match.
+    await conn.query('UPDATE routes SET operator = co')
     // One update per operator label: thousands of round trips would outlast the transaction.
     const labels = Map.groupBy(matches, ([, match]) => byId.get(match).agency)
     for (const [operator, list] of labels) {

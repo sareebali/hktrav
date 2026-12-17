@@ -72,3 +72,16 @@ test('refuses to wipe data when every direction comes back empty', async () => {
   const [rows] = await pool.query('SELECT route FROM routes')
   expect(rows).toHaveLength(3)
 })
+
+test('keeps matched labels and fares until they are worked out again', async () => {
+  await importCtb(pool, stub)
+  await pool.query("UPDATE routes SET operator = 'KMB+CTB' WHERE route = '1'")
+  await pool.query("UPDATE route_stops SET fare = 4.5 WHERE route = '1' AND bound = 'O' AND seq = 1")
+  await importCtb(pool, stub)
+  const [[route]] = await pool.query("SELECT operator FROM routes WHERE route = '1' LIMIT 1")
+  expect(route.operator).toBe('KMB+CTB')
+  const [[stop]] = await pool.query(
+    "SELECT fare FROM route_stops WHERE route = '1' AND bound = 'O' AND seq = 1",
+  )
+  expect(stop.fare).toBe(4.5)
+})

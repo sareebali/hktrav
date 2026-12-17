@@ -1,5 +1,5 @@
 import pLimit from 'p-limit'
-import { transaction, replaceRows } from '../db/write.js'
+import { carryOver, replaceRows, transaction } from '../db/write.js'
 import { fetchJson } from './http.js'
 
 const BASE = 'https://rt.data.gov.hk/v2/transport/citybus'
@@ -21,7 +21,7 @@ export async function importCtb(pool, fetch = fetchJson, { concurrency = 5 } = {
           const [orig_en, dest_en] =
             bound === 'O' ? [r.orig_en, r.dest_en] : [r.dest_en, r.orig_en]
           const key = { co: 'CTB', route: r.route, bound, service_type: 1 }
-          routes.push({ ...key, orig_en, dest_en, operator: 'CTB' })
+          routes.push({ ...key, orig_en, dest_en })
           for (const s of data) routeStops.push({ ...key, seq: s.seq, stop_id: s.stop })
         }),
       ),
@@ -49,7 +49,18 @@ export async function importCtb(pool, fetch = fetchJson, { concurrency = 5 } = {
 
   await transaction(pool, async (conn) => {
     const where = { co: 'CTB' }
-    await replaceRows(conn, 'routes', where, routes, [
+    const variant = ['route', 'bound', 'service_type']
+    const labelled = await carryOver(conn, 'routes', 'CTB', routes, variant, ['operator'])
+    const priced = await carryOver(
+      conn,
+      'route_stops',
+      'CTB',
+      routeStops,
+      [...variant, 'seq', 'stop_id'],
+      ['fare'],
+    )
+    const named = labelled.map((r) => ({ ...r, operator: r.operator ?? 'CTB' }))
+    await replaceRows(conn, 'routes', where, named, [
       'co',
       'route',
       'bound',
@@ -67,13 +78,14 @@ export async function importCtb(pool, fetch = fetchJson, { concurrency = 5 } = {
       stops.push(...kept)
     }
     await replaceRows(conn, 'stops', where, stops, ['co', 'stop_id', 'name_en', 'lat', 'lng'])
-    await replaceRows(conn, 'route_stops', where, routeStops, [
+    await replaceRows(conn, 'route_stops', where, priced, [
       'co',
       'route',
       'bound',
       'service_type',
       'seq',
       'stop_id',
+      'fare',
     ])
   })
   return {

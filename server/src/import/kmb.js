@@ -1,4 +1,4 @@
-import { transaction, replaceRows } from '../db/write.js'
+import { carryOver, replaceRows, transaction } from '../db/write.js'
 import { fetchJson } from './http.js'
 
 const BASE = 'https://data.etabus.gov.hk/v1/transport/kmb'
@@ -13,11 +13,28 @@ export async function importKmb(pool, fetch = fetchJson) {
 
   await transaction(pool, async (conn) => {
     const where = { co: 'KMB' }
+    const variant = ['route', 'bound', 'service_type']
+    const labelled = await carryOver(
+      conn,
+      'routes',
+      'KMB',
+      routes.map((r) => ({ ...r, ...where })),
+      variant,
+      ['operator'],
+    )
+    const priced = await carryOver(
+      conn,
+      'route_stops',
+      'KMB',
+      routeStops.map((r) => ({ ...r, ...where, stop_id: r.stop })),
+      [...variant, 'seq', 'stop_id'],
+      ['fare', 'partner_stop_id', 'partner_bound'],
+    )
     await replaceRows(
       conn,
       'routes',
       where,
-      routes.map((r) => ({ ...r, ...where, operator: 'KMB' })),
+      labelled.map((r) => ({ ...r, operator: r.operator ?? 'KMB' })),
       ['co', 'route', 'bound', 'service_type', 'orig_en', 'dest_en', 'operator'],
     )
     await replaceRows(
@@ -31,8 +48,8 @@ export async function importKmb(pool, fetch = fetchJson) {
       conn,
       'route_stops',
       where,
-      routeStops.map((r) => ({ ...r, ...where, stop_id: r.stop })),
-      ['co', 'route', 'bound', 'service_type', 'seq', 'stop_id'],
+      priced,
+      ['co', ...variant, 'seq', 'stop_id', 'fare', 'partner_stop_id', 'partner_bound'],
     )
   })
   return { routes: routes.length, stops: stops.length, routeStops: routeStops.length }

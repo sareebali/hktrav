@@ -54,3 +54,16 @@ test('refuses to wipe data when a list comes back empty', async () => {
   await expect(importKmb(pool, async () => ({ data: [] }))).rejects.toThrow('no data')
   expect(await count('routes')).toBe(2)
 })
+
+test('keeps matched labels, fares and partners until they are worked out again', async () => {
+  await importKmb(pool, stub)
+  await pool.query("UPDATE routes SET operator = 'KMB+CTB' WHERE route = '1A'")
+  await pool.query(
+    "UPDATE route_stops SET fare = 6.7, partner_stop_id = '001', partner_bound = 'I' WHERE route = '1A' AND seq = 1",
+  )
+  await importKmb(pool, stub)
+  const [[route]] = await pool.query("SELECT operator FROM routes WHERE route = '1A' LIMIT 1")
+  expect(route.operator).toBe('KMB+CTB')
+  const [[stop]] = await pool.query("SELECT * FROM route_stops WHERE route = '1A' AND seq = 1")
+  expect(stop).toMatchObject({ fare: 6.7, partner_stop_id: '001', partner_bound: 'I' })
+})

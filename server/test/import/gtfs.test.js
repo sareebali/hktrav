@@ -54,6 +54,8 @@ beforeAll(async () => {
     ['U1', 22.5, 114.1],
     ['U2', 22.51, 114.11],
   ])
+  // A label carried over from an earlier import, on a route the feed no longer matches.
+  await pool.query("UPDATE routes SET operator = 'KMB+CTB' WHERE route = '9'")
   result = await importGtfs(pool, zipPath)
 })
 
@@ -113,4 +115,8 @@ test('replaces the timetables on a second import', async () => {
   const again = await importGtfs(pool, zipPath)
   const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM timetables')
   expect(n).toBe(again.timetableRows)
+})
+
+test('drops an old label from a route that no longer matches', async () => {
+  expect(await operator('9')).toBe('KMB')
 })
