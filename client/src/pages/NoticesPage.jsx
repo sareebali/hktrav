@@ -18,7 +18,7 @@ const when = new Intl.DateTimeFormat('en-GB', {
 export default function NoticesPage() {
   const { data, error, retry } = useApi('/api/notices')
   useOnRefresh(retry)
-  const newest = data?.[0]?.id
+  const newest = data?.[0]?.time
 
   useEffect(() => {
     if (newest) markSeen(newest)

@@ -43,3 +43,32 @@ test('offers retry when notices are unavailable', async () => {
   show()
   expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
 })
+
+test('clears the dot for a notice that arrived after the app opened', async () => {
+  const newer = { ...notices[0], id: '3', title: 'Newer', body: 'Newer', time: '2026-12-17T09:00:00+08:00' }
+  let feed = notices
+  vi.stubGlobal('fetch', async (url) => Response.json(url === '/api/notices' ? feed : []))
+  window.history.pushState({}, '', '/saved')
+  render(<App />)
+  const bell = await screen.findByRole('link', { name: 'Traffic notices, unread' })
+  feed = [newer, ...notices]
+  fireEvent.click(bell)
+  await screen.findByText('Newer')
+  expect(await screen.findByRole('link', { name: 'Traffic notices' })).toBeInTheDocument()
+  window.history.pushState({}, '', '/')
+})
+
+test('checks for new notices when refreshed', async () => {
+  localStorage.setItem('notices:seenAt', JSON.stringify(Date.parse(notices[0].time)))
+  let feed = notices
+  vi.stubGlobal('fetch', async (url) => Response.json(url === '/api/notices' ? feed : []))
+  window.history.pushState({}, '', '/saved')
+  render(<App />)
+  await screen.findByRole('link', { name: 'Traffic notices' })
+  feed = [{ ...notices[0], id: '4', time: '2026-12-17T10:00:00+08:00' }, ...notices]
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+  expect(
+    await screen.findByRole('link', { name: 'Traffic notices, unread' }),
+  ).toBeInTheDocument()
+  window.history.pushState({}, '', '/')
+})

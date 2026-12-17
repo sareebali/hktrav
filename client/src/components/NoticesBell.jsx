@@ -1,11 +1,35 @@
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { useApi } from '../hooks/useApi.js'
+import { apiGet } from '../api/client.js'
+import { useOnRefresh } from '../lib/refresh.js'
 import { useSeenNotice } from '../lib/seenNotices.js'
 
+const EVERY = 5 * 60 * 1000
+
+// Keeps the last list while checking again, so the dot doesn't blink.
+function useNewestNotice() {
+  const [newest, setNewest] = useState(null)
+  const check = useCallback(
+    () =>
+      apiGet('/api/notices').then(
+        (list) => setNewest(list[0]?.time ?? null),
+        () => {},
+      ),
+    [],
+  )
+  useOnRefresh(check)
+  useEffect(() => {
+    check()
+    const timer = setInterval(check, EVERY)
+    return () => clearInterval(timer)
+  }, [check])
+  return newest
+}
+
 export default function NoticesBell() {
-  const { data } = useApi('/api/notices')
+  const newest = useNewestNotice()
   const seen = useSeenNotice()
-  const unread = Boolean(data?.[0]) && data[0].id !== seen
+  const unread = Boolean(newest) && Date.parse(newest) > (seen ?? 0)
   const label = unread ? 'Traffic notices, unread' : 'Traffic notices'
   return (
     <Link to="/notices" className="button icon-button bell" aria-label={label} title={label}>
