@@ -34,7 +34,7 @@ const stopItem = (s) => ({
   key: `${s.co}|${s.stopId}`,
   to: `/stop/${s.co}/${s.stopId}`,
   title: s.name,
-  detail: 'Bus stop',
+  detail: s.towards?.length ? `Towards ${s.towards.join(', ')}` : 'Bus stop',
   location: { name: s.name, lat: s.lat, lng: s.lng },
 })
 
@@ -64,6 +64,7 @@ export default function SearchPage() {
   const pick = ['nearby', 'from', 'to'].find((p) => p === params.get('pick'))
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
+  const [placeQuery, setPlaceQuery] = useState('')
   const [active, setActive] = useState(-1)
   const recent = useRecentSearches()
   const favourites = useFavourites()
@@ -74,6 +75,20 @@ export default function SearchPage() {
     const timer = setTimeout(() => setQuery(q), 200)
     return () => clearTimeout(timer)
   }, [q])
+
+  // Places come from an outside service, so they wait for a longer pause and load apart.
+  useEffect(() => {
+    const timer = setTimeout(() => setPlaceQuery(q), 500)
+    return () => clearTimeout(timer)
+  }, [q])
+
+  const lookup = useApi(
+    placeQuery.length >= 3 ? `/api/search/places?q=${encodeURIComponent(placeQuery)}` : null,
+  )
+  const current = placeQuery === q
+  const placed = current ? lookup.data : null
+  const placesFailed = current && (lookup.error || lookup.data?.placesError)
+  const placing = q.length >= 3 && !placed && !(current && lookup.error)
 
   const server = useApi(query ? `/api/search?q=${encodeURIComponent(query)}` : null)
   // Only trust a response that belongs to what is typed now.
@@ -95,7 +110,7 @@ export default function SearchPage() {
     sections = [
       ['Routes', direct.map(routeItem)],
       ['Stops', (found?.stops ?? []).filter((s) => s.lat !== null).map(stopItem)],
-      ['Places', (found?.places ?? []).map(placeItem)],
+      ['Places', (placed?.places ?? []).map(placeItem)],
       ['Routes passing these stops', passing.map(routeItem)],
     ]
   }
@@ -190,7 +205,7 @@ export default function SearchPage() {
         )}
       </div>
 
-      {waiting && !results.length && <Skeleton />}
+      {(waiting || (placing && !failed)) && !results.length && <Skeleton />}
       {waiting && results.length > 0 && (
         <p className="stale">
           <Spinner /> Searching stops…
@@ -202,8 +217,8 @@ export default function SearchPage() {
       {failed && results.length > 0 && (
         <p className="stale">Showing route numbers only; search isn’t responding.</p>
       )}
-      {found?.placesError && <p className="stale">Places couldn’t be searched just now.</p>}
-      {found && !results.length && (
+      {placesFailed && <p className="stale">Places couldn’t be searched just now.</p>}
+      {found && !placing && !results.length && (
         <EmptyState>
           No {pick ? 'stops or places' : 'routes, stops or places'} match “{q}”.
         </EmptyState>

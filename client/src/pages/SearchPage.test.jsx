@@ -188,3 +188,32 @@ test('offers saved buses before anything is typed', () => {
     '/route/KMB/1A/O/1?stop=4',
   )
 })
+
+test('tells apart stops that share a name', async () => {
+  cache([])
+  const stop = (stopId, towards) => ({ co: 'KMB', stopId, name: 'PIER', lat: 22.3, lng: 114.1, towards })
+  server({ routes: [], stops: [stop('A', ['CENTRAL']), stop('B', ['SHA TIN', 'MEI FOO'])] })
+  show()
+  type('pier')
+  const options = await screen.findAllByRole('option', { name: /PIER/ })
+  expect(options[0]).toHaveTextContent('Towards CENTRAL')
+  expect(options[1]).toHaveTextContent('Towards SHA TIN, MEI FOO')
+})
+
+test('shows stops while the place lookup is still going', async () => {
+  cache([])
+  vi.stubGlobal('fetch', (url) =>
+    url.startsWith('/api/search/places')
+      ? new Promise(() => {})
+      : Promise.resolve(
+          Response.json({
+            routes: [],
+            stops: [{ co: 'KMB', stopId: 'S', name: 'PIER ROAD', lat: 22.3, lng: 114.1 }],
+          }),
+        ),
+  )
+  show()
+  type('pier')
+  expect(await screen.findByRole('option', { name: /PIER ROAD/ })).toBeInTheDocument()
+  expect(screen.queryByText(/No routes, stops or places/)).not.toBeInTheDocument()
+})
