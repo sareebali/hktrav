@@ -27,8 +27,19 @@ export async function mapJointStops(pool) {
   let unmapped = 0
   // Special departures are not run jointly, so they would only borrow the regular Citybus times.
   for (const stops of variants.filter((v) => v[0].co === 'KMB' && v[0].service_type === 1)) {
+    const [{ route }] = stops
+    const directions = citybus.get(route) ?? []
+    // A loop in one KMB direction is often a way out and a way back at Citybus.
+    const loop = !variants.some(
+      (v) => v[0].co === 'KMB' && v[0].route === route && v[0].bound !== stops[0].bound,
+    )
+    const joined =
+      loop && directions.length === 2
+        ? [directions.flat(), directions.toReversed().flat()]
+        : []
+
     let best = { found: 0, aligned: [] }
-    for (const other of citybus.get(stops[0].route) ?? []) {
+    for (const other of [...directions, ...joined]) {
       const aligned = alignStops(stops, other)
       const found = aligned.filter((i) => i !== null).length
       const ends = distance(stops[0], other[0]) + distance(stops.at(-1), other.at(-1))

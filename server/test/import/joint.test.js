@@ -69,3 +69,16 @@ test('pairs the regular service only', async () => {
   )
   expect(row.partner_stop_id).toBeNull()
 })
+
+test('pairs a circular route with both citybus directions', async () => {
+  await truncateAll(pool)
+  // KMB lists one loop; Citybus lists the way out and the way back.
+  await seed('KMB', 'O', 'KMB+CTB', [0, 1000, 2000, 1030, 30])
+  await seed('CTB', 'O', 'KMB+CTB', [0, 1000, 2000])
+  await seed('CTB', 'I', 'KMB+CTB', [2000, 1030, 30])
+  expect(await mapJointStops(pool)).toEqual({ mapped: 5, unmapped: 0 })
+  const [rows] = await pool.query(
+    "SELECT partner_bound FROM route_stops WHERE co = 'KMB' ORDER BY seq",
+  )
+  expect(rows.map((r) => r.partner_bound)).toEqual(['O', 'O', 'O', 'I', 'I'])
+})
