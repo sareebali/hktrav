@@ -95,7 +95,7 @@ test('asks again when sorted by fare', async () => {
 test('says when nothing connects the two', async () => {
   serve([])
   show(ends)
-  expect(await screen.findByText(/No bus journeys found within walking distance/)).toBeInTheDocument()
+  expect(await screen.findByText(/No buses running now make this trip/)).toBeInTheDocument()
 })
 
 test('swaps the two ends', () => {

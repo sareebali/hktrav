@@ -36,8 +36,12 @@ test('a citybus route loads its stops', async ({ page }) => {
   await expect(page.locator('.stop-button').nth(3)).toBeVisible()
 })
 
-test('a journey to Ocean Park is found', async ({ page }) => {
+test('a journey to Ocean Park is planned', async ({ page }) => {
   await page.goto(PARK)
+  const none = page.getByText(/No buses running now/)
+  await expect(page.locator('.journey').first().or(none)).toBeVisible()
+  // Only buses running now are offered, so late at night there may be nothing to open.
+  if (await none.isVisible()) return
   await expect(page.locator('.journey').first()).toContainText('min')
   await page.locator('.journey').first().click()
   await expect(page.getByText(/Board at/).first()).toBeVisible()

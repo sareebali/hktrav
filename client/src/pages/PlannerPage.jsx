@@ -150,7 +150,8 @@ export default function PlannerPage() {
           {plan.error && <ErrorState message="Couldn’t plan this trip." onRetry={plan.retry} />}
           {journeys && !journeys.length && (
             <EmptyState>
-              No bus journeys found within walking distance. Try a nearby landmark.
+              No buses running now make this trip within walking distance. Try again later, or a
+              nearby landmark.
             </EmptyState>
           )}
           <StaleNotice live={live} />
