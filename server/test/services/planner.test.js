@@ -68,3 +68,39 @@ test('sorts by fare with unknown fares last, or by stops', () => {
   expect(search('fare').map(chain)).toEqual([['X', 'Y'], ['DEAR'], ['UNKNOWN']])
   expect(search('stops').map((j) => j.stopCount)).toEqual([1, 1, 3])
 })
+
+const hk = (text) => Date.parse(`${text}+08:00`)
+const window = (route, day, start, end, co = 'KMB') => ({
+  co,
+  route,
+  bound: 'O',
+  serviceType: 1,
+  day,
+  start,
+  end,
+})
+const timed = (times, when, to = 's3') =>
+  buildPlanner(rows, variants, times)
+    .plan({ from: at(places.s1), to: at(places[to]), now: hk(when) })
+    .map(chain)
+
+// 2026-12-17 is a Thursday.
+test('offers a route only while its timetable is running', () => {
+  const times = [window('X', 'WD', '07:00', '09:00')]
+  expect(timed(times, '2026-12-17T08:00')).toContainEqual(['X'])
+  expect(timed(times, '2026-12-17T06:30')).toContainEqual(['X'])
+  expect(timed(times, '2026-12-17T01:00')).toEqual([])
+  expect(timed(times, '2026-12-17T11:00')).toEqual([])
+  expect(timed(times, '2026-12-19T08:00')).toEqual([])
+})
+
+test('counts departures after midnight from the day before', () => {
+  const times = [window('X', 'WD', '23:00', '25:00')]
+  expect(timed(times, '2026-12-18T00:30')).toContainEqual(['X'])
+})
+
+test('drops a change onto a bus that has finished for the night', () => {
+  const times = [window('Y', 'WD', '07:00', '09:00', 'CTB')]
+  expect(timed(times, '2026-12-17T08:00', 's4')).toContainEqual(['X', 'Y'])
+  expect(timed(times, '2026-12-17T12:00', 's4')).not.toContainEqual(['X', 'Y'])
+})

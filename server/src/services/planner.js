@@ -6,13 +6,24 @@ const WALK_PER_MINUTE = 80
 const RIDE_PER_MINUTE = 300
 const CELL = 0.002
 const RELOAD_AFTER = 6 * 3600 * 1000
+// How long a rider will wait for the next departure, in minutes.
+const WAIT = 60
+
+// Hong Kong keeps one offset all year.
+function hongKong(time) {
+  const at = new Date(time + 8 * 3600 * 1000)
+  return { day: at.getUTCDay(), minute: at.getUTCHours() * 60 + at.getUTCMinutes() }
+}
+const dayType = (day) => ['SUN', 'WD', 'WD', 'WD', 'WD', 'WD', 'SAT'][(day + 7) % 7]
+const inMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
 
 const variantKey = (v) => `${v.co}|${v.route}|${v.bound}|${v.serviceType}`
 const stopKey = (s) => `${s.co}|${s.stopId}`
 const metresBetween = (a, b) => haversine(a.lat, a.lng, b.lat, b.lng)
 const cell = (lat, lng) => [Math.floor(lat / CELL), Math.floor(lng / CELL)]
 
-export function buildPlanner(rows, variants) {
+export function buildPlanner(rows, variants, timetables = []) {
+  const hours = Map.groupBy(timetables, variantKey)
   const info = new Map(variants.map((v) => [variantKey(v), v]))
   const lines = Map.groupBy(rows.filter((r) => info.has(variantKey(r))), variantKey)
   const calls = new Map()
@@ -31,6 +42,30 @@ export function buildPlanner(rows, variants) {
         grid.get(at).push(id)
       }
       calls.get(id).push({ key, i })
+    })
+  }
+
+  // Whether a bus is due at this position within the wait. A route with no timetable is
+  // taken to be running, since nothing says otherwise.
+  function runs(key, i, when) {
+    const windows = hours.get(key)
+    if (!windows) return true
+    const stops = lines.get(key)
+    let metres = 0
+    for (let j = 0; j < i; j++) metres += metresBetween(stops[j], stops[j + 1])
+    // Timetables give departures from the first stop.
+    const offset = metres / RIDE_PER_MINUTE + i * 0.3
+    const { day, minute } = hongKong(when)
+    // Times past 24:00 belong to the day before.
+    return [0, 1].some((back) => {
+      const now = minute + back * 1440
+      const type = dayType(day - back)
+      return windows.some(
+        (w) =>
+          w.day === type &&
+          now >= inMinutes(w.start) + offset - WAIT &&
+          now <= inMinutes(w.end ?? w.start) + offset,
+      )
     })
   }
 
@@ -104,11 +139,12 @@ export function buildPlanner(rows, variants) {
     }
   }
 
-  function direct(starts, ends) {
+  function direct(starts, ends, now) {
     const found = new Map()
     for (const [key, boardings] of starts) {
       let best
       for (const o of boardings) {
+        if (!runs(key, o.i, now)) continue
         for (const d of ends.get(key) ?? []) {
           if (o.i < d.i && (!best || o.walk + d.walk < best.walk)) {
             best = { from: o.i, to: d.i, walk: o.walk + d.walk }
@@ -120,7 +156,7 @@ export function buildPlanner(rows, variants) {
     return found
   }
 
-  function transfers(starts, ends, skip) {
+  function transfers(starts, ends, skip, now) {
     // Where a second bus can be boarded to reach the destination.
     const onward = new Map()
     for (const [key, alightings] of ends) {
@@ -158,6 +194,9 @@ export function buildPlanner(rows, variants) {
                 walk / WALK_PER_MINUTE + (ridden - start.ridden) / RIDE_PER_MINUTE + (t - start.i) * 0.3
               const pair = `${first}>${next.key}`
               const onwardCost = cost + (next.to - next.i) * 0.3
+              const reached =
+                now + ((ridden - start.ridden) / RIDE_PER_MINUTE + (t - start.i) * 0.3 + 5) * 60000
+              if (!runs(next.key, next.i, reached)) continue
               if (!best.has(pair) || onwardCost < best.get(pair).cost) {
                 best.set(pair, { cost: onwardCost, from: start.i, t, next, walk })
                 changes.set(pair, [first, next.key])
@@ -166,7 +205,7 @@ export function buildPlanner(rows, variants) {
           }
         }
         const boarding = boardings.find((o) => o.i === t)
-        if (boarding && (!start || boarding.walk < start.walk)) {
+        if (boarding && (!start || boarding.walk < start.walk) && runs(first, t, now)) {
           start = { i: t, walk: boarding.walk, ridden }
         }
       }
@@ -185,12 +224,12 @@ export function buildPlanner(rows, variants) {
   }
 
   return {
-    plan({ from, to, walkRadius = 400, sort = 'time' }) {
+    plan({ from, to, walkRadius = 400, sort = 'time', now = Date.now() }) {
       const starts = reachable(near(from, walkRadius))
       const ends = reachable(near(to, walkRadius))
-      const straight = direct(starts, ends)
+      const straight = direct(starts, ends, now)
       let journeys = [...straight.values()]
-      if (journeys.length < 3) journeys = journeys.concat(transfers(starts, ends, straight))
+      if (journeys.length < 3) journeys = journeys.concat(transfers(starts, ends, straight, now))
       return journeys
         .sort((a, b) => orders[sort](a, b) || a.minutes - b.minutes)
         .slice(0, 10)
@@ -210,7 +249,12 @@ export async function readPlanner(db) {
      FROM route_stops rs JOIN stops s ON s.co = rs.co AND s.stop_id = rs.stop_id
      WHERE rs.service_type = 1 AND s.lat IS NOT NULL`,
   )
-  return buildPlanner(rows, variants)
+  const [timetables] = await db.query(
+    `SELECT co, route, bound, service_type AS serviceType, day_type AS day,
+       start_time AS start, end_time AS end
+     FROM timetables WHERE service_type = 1`,
+  )
+  return buildPlanner(rows, variants, timetables)
 }
 
 // The network is read on first use and kept, since a serverless instance has no timers.
