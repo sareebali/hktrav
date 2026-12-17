@@ -35,7 +35,7 @@ test('finds destinations and stops by name', async () => {
 
 test('treats wildcard characters literally', async () => {
   const { body } = await search('%%%')
-  expect(body).toEqual({ routes: [], stops: [], places: [] })
+  expect(body).toEqual({ routes: [], stops: [] })
 })
 
 test('rejects an empty query', async () => {
@@ -50,7 +50,11 @@ test('finds routes that pass through a matching stop and names the stop', async 
 
 test('lists every matching stop name, each with the routes that call there', async () => {
   const { body } = await search('cheung')
-  expect(body.stops.map((s) => s.name).sort()).toEqual(['CHEUNG HANG ESTATE', 'CHEUNG SHA WAN ROAD'])
+  expect(body.stops.map((s) => s.name).sort()).toEqual([
+    'CHEUNG HANG ESTATE',
+    'CHEUNG SHA WAN ROAD',
+    'CHEUNG SHA WAN ROAD',
+  ])
   const via = Object.fromEntries(body.routes.map((r) => [r.route, r.via]))
   expect(via['101']).toBe('CHEUNG SHA WAN ROAD')
   expect(via.N8).toBeUndefined()
@@ -77,28 +81,43 @@ test('caps short queries at 20 routes', async () => {
   expect(body.routes).toHaveLength(20)
 })
 
+const places = (q) => api.get('/api/search/places').query({ q })
+
 test('looks up places for longer text', async () => {
   lookup.mockImplementation(async () => Response.json(als))
-  const { body } = await search('ocean')
+  const { body } = await places('ocean')
   expect(body.places[0]).toEqual({
     name: 'OCEAN PARK',
     address: '180 WONG CHUK HANG ROAD, SOUTHERN DISTRICT',
     lat: 22.24571,
     lng: 114.17458,
   })
-  await search('ocean')
+  await places('ocean')
   expect(lookup).toHaveBeenCalledTimes(1)
 })
 
 test('skips the place lookup for short text and exact route numbers', async () => {
-  await search('1')
-  await search('101')
+  await places('ab')
+  await places('101')
   expect(lookup).not.toHaveBeenCalled()
 })
 
-test('still answers when the place lookup fails', async () => {
+test('says when the place lookup fails', async () => {
   lookup.mockRejectedValue(new Error('down'))
-  const res = await search('wong chuk hang')
+  const res = await places('wong chuk hang')
   expect(res.status).toBe(200)
-  expect(res.body).toMatchObject({ places: [], placesError: true })
+  expect(res.body).toEqual({ places: [], placesError: true })
+})
+
+test('never waits for the place lookup to answer a search', async () => {
+  await search('star')
+  expect(lookup).not.toHaveBeenCalled()
+})
+
+test('lists each stop that shares a name, with where its buses go', async () => {
+  const { body } = await search('cheung sha')
+  expect(body.stops.map((s) => [s.stopId, s.towards])).toEqual([
+    ['E', ['TAI KOK TSUI', 'NIGHT START']],
+    ['E2', ['KENNEDY TOWN']],
+  ])
 })

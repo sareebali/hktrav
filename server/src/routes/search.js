@@ -7,6 +7,19 @@ export default router
 
 const VIA_PER_STOP = 2
 const STOP_NAMES = 15
+const PER_NAME = 8
+const MAX_STOPS = 30
+const TOWARDS = 2
+
+// Stops sharing a name are often on opposite sides of a road, told apart by where buses go.
+function stopsNamed(calls) {
+  const at = (c) => `${c.stopCo}|${Number(c.lat).toFixed(4)}|${Number(c.lng).toFixed(4)}`
+  return [...Map.groupBy(calls, at).values()].slice(0, PER_NAME).map((here) => {
+    const { stopCo, stopId, name, lat, lng } = here[0]
+    const towards = [...new Set(here.sort(compareVariants).map((c) => c.destination))]
+    return { co: stopCo, stopId, name, lat, lng, towards: towards.slice(0, TOWARDS) }
+  })
+}
 const variantKey = (v) => `${v.co}|${v.route}|${v.bound}|${v.serviceType}`
 
 const like = (text) => text.toLowerCase().replace(/[\\%_]/g, '\\$&')
@@ -59,8 +72,7 @@ router.get('/', async (req, res) => {
       const picked = []
       for (const { name } of names) {
         const here = byName.get(name)
-        const { stopCo, stopId, lat, lng } = here[0]
-        stops.push({ co: stopCo, stopId, name, lat, lng })
+        stops.push(...stopsNamed([...here]))
 
         const unique = new Map(here.map((c) => [variantKey(c), c]))
         const fresh = [...unique.values()].filter((c) => !seen.has(variantKey(c)))
@@ -81,16 +93,22 @@ router.get('/', async (req, res) => {
     }
   }
 
-  let places = []
-  let placesError
-  if (long && !byNumber.some((r) => r.route.toLowerCase() === q.toLowerCase())) {
-    try {
-      places = await findPlaces(q)
-    } catch (err) {
-      console.error(err)
-      placesError = true
-    }
-  }
+  res.json({ routes, stops: stops.slice(0, MAX_STOPS) })
+})
 
-  res.json({ routes, stops, places, placesError })
+// Apart from the main search, so a slow address service never holds back routes and stops.
+router.get('/places', async (req, res) => {
+  const q = String(req.query.q ?? '').trim()
+  if (q.length < 3) return res.json({ places: [] })
+  const [[route]] = await req.app.locals.db.query(
+    'SELECT COUNT(*) AS n FROM routes WHERE LOWER(route) = ?',
+    [q.toLowerCase()],
+  )
+  if (route.n) return res.json({ places: [] })
+  try {
+    res.json({ places: await findPlaces(q) })
+  } catch (err) {
+    console.error(err)
+    res.json({ places: [], placesError: true })
+  }
 })
