@@ -23,6 +23,7 @@ export default function RouteCard({ card, detail, etas, unavailable }) {
           <span className="row-detail">{stopName}</span>
           <span className="row-detail">
             {detail && <span>{detail}</span>} <OperatorBadge operator={operator} />
+            {serviceType > 1 && <span> Special {serviceType}</span>}
           </span>
         </span>
         <span className="times">

@@ -183,3 +183,36 @@ test('remembers the chosen order after a reload', async () => {
   show()
   expect(screen.getByRole('button', { name: 'Nearest' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+const threeServices = () => {
+  const [stop] = stops(1)
+  return [{ ...stop, routes: [1, 2, 3].map((n) => ({ ...stop.routes[0], serviceType: n })) }]
+}
+
+test('labels special departures and drops repeats in the stop view', async () => {
+  located()
+  const soon = new Date(Date.now() + 3 * 60000).toISOString()
+  const later = new Date(Date.now() + 9 * 60000).toISOString()
+  vi.stubGlobal('fetch', async (url) => {
+    if (url.startsWith('/api/')) return Response.json(threeServices())
+    const entry = { route: '1', dir: 'O', seq: 1, eta_seq: 1 }
+    return Response.json({
+      data: [soon, soon, later].map((eta, i) => ({ ...entry, service_type: i + 1, eta })),
+    })
+  })
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'By stop' }))
+  await waitFor(() => expect(screen.getAllByRole('link', { name: /to END 0/ })).toHaveLength(2))
+  expect(screen.getByRole('link', { name: /Special 3/ })).toHaveTextContent('9 min')
+})
+
+test('says when live times fail in the stop view', async () => {
+  located()
+  vi.stubGlobal('fetch', async (url) => {
+    if (url.startsWith('/api/')) return Response.json(stops(1))
+    throw new Error('blocked')
+  })
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'By stop' }))
+  expect(await screen.findByText('Times unavailable')).toBeInTheDocument()
+})

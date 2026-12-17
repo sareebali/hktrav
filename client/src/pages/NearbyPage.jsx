@@ -198,7 +198,12 @@ export default function NearbyPage() {
           })}
         </ul>
       ) : (
-        <StopList stops={shown} etasByKey={live.byKey} stale={live.stale} />
+        <StopList
+          stops={shown}
+          etasByKey={live.byKey}
+          stale={live.stale}
+          unavailable={Boolean(live.error)}
+        />
       )}
       {hasMore && (
         <div className="notice" ref={more}>

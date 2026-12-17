@@ -60,7 +60,6 @@ export default function StopPage() {
           <li key={`${variantKey(card)}|${card.seq}`}>
             <RouteCard
               card={card}
-              detail={card.serviceType === 1 ? undefined : 'Special'}
               etas={live.byKey.get(targetKey(card))}
               unavailable={Boolean(live.error)}
             />
