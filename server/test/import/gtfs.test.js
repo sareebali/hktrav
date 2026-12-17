@@ -103,6 +103,8 @@ test('stores the usual weekday and saturday timetables', async () => {
     ['WD', '05:35', null, null],
     ['WD', '07:12', '07:39', 9],
     ['SAT', '25:10', null, null],
+    // Sundays are listed under a second entry for the same route.
+    ['SUN', '09:00', null, null],
   ])
   expect(await timetable('9')).toEqual([])
 })

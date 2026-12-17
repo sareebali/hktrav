@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { parse } from 'csv-parse'
 import unzipper from 'unzipper'
 import { transaction } from '../db/write.js'
-import { alignStops, faresByOrigin, matchVariants, parseTripId } from './match.js'
+import { alignStops, faresByOrigin, parseTripId, rankVariants } from './match.js'
 
 const AGENCIES = new Set(['KMB', 'LWB', 'CTB', 'KMB+CTB', 'LWB+CTB'])
 
@@ -136,10 +136,11 @@ async function apply(pool, gtfs, fares, schedules) {
     stopRows,
     (r) => `${r.co}|${r.route}|${r.bound}|${r.service_type}`,
   )
-  const matches = matchVariants(
+  const ranked = rankVariants(
     [...variants].map(([key, stops]) => ({ key, route: stops[0].route, stops })),
     gtfs,
   )
+  const matches = new Map([...ranked].map(([key, [best]]) => [key, best]))
   const byId = new Map(gtfs.map((g) => [`${g.routeId}|${g.dir}`, g]))
 
   const updates = []
@@ -156,8 +157,12 @@ async function apply(pool, gtfs, fares, schedules) {
     // The feed doesn't separate special departures, so only the main service gets a timetable.
     const { co, route, bound, service_type: serviceType } = stops[0]
     if (serviceType !== 1) continue
-    for (const time of schedules.get(matches.get(key)) ?? []) {
-      times.push([co, route, bound, serviceType, ...time])
+    // Some days are listed under another entry, such as a Sunday diversion.
+    const covered = new Set()
+    for (const id of ranked.get(key) ?? []) {
+      const fresh = (schedules.get(id) ?? []).filter(([day]) => !covered.has(day))
+      for (const time of fresh) times.push([co, route, bound, serviceType, ...time])
+      for (const [day] of fresh) covered.add(day)
     }
   }
 

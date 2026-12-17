@@ -2,3 +2,4 @@ route_id,agency_id,route_short_name,route_long_name,route_type,route_url
 1001,KMB,1A,SAU MAU PING - STAR FERRY,3,
 1006,KMB+CTB,102,SHAU KEI WAN - MEI FOO,3,
 2000,NLB,1A,ELSEWHERE,3,
+1002,KMB,1A,SAU MAU PING - STAR FERRY (SUNDAY),3,

@@ -35,25 +35,36 @@ export function alignStops(opStops, gtfsStops, radius = 150) {
   })
 }
 
-export function matchVariants(opVariants, gtfsVariants, minOverlap = 0.9) {
+// Every GTFS entry that fits each operator variant, best first.
+export function rankVariants(opVariants, gtfsVariants, minOverlap = 0.9) {
   const byName = Map.groupBy(gtfsVariants, (g) => g.shortName)
   const matches = new Map()
   for (const v of opVariants) {
     const co = v.key.split('|')[0]
-    let best
+    const fits = []
     for (const g of byName.get(v.route) ?? []) {
       if (!runs(g.agency, co)) continue
       const found = alignStops(v.stops, g.stops).filter((i) => i !== null).length
       const overlap = found / v.stops.length
       if (overlap < minOverlap) continue
       const ends = distance(v.stops[0], g.stops[0]) + distance(v.stops.at(-1), g.stops.at(-1))
-      if (!best || overlap > best.overlap || (overlap === best.overlap && ends < best.ends)) {
-        best = { id: `${g.routeId}|${g.dir}`, overlap, ends }
-      }
+      fits.push({ id: `${g.routeId}|${g.dir}`, overlap, ends })
     }
-    if (best) matches.set(v.key, best.id)
+    if (!fits.length) continue
+    fits.sort((a, b) => b.overlap - a.overlap || a.ends - b.ends)
+    // Later entries must share the termini, so a short working can't stand in.
+    const near = fits.filter((f) => f.ends <= fits[0].ends + 200)
+    matches.set(
+      v.key,
+      near.map((f) => f.id),
+    )
   }
   return matches
+}
+
+export function matchVariants(opVariants, gtfsVariants, minOverlap) {
+  const ranked = rankVariants(opVariants, gtfsVariants, minOverlap)
+  return new Map([...ranked].map(([key, [best]]) => [key, best]))
 }
 
 export function faresByOrigin(fareRows) {
