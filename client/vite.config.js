@@ -39,9 +39,14 @@ export default defineConfig({
             urlPattern: /^https:\/\/[abc]\.tile\.openstreetmap\.org\//,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'tiles',
-              expiration: { maxEntries: 500, maxAgeSeconds: 30 * 24 * 3600 },
-              cacheableResponse: { statuses: [0, 200] },
+              cacheName: 'map-tiles',
+              expiration: {
+                maxEntries: 200,
+                maxAgeSeconds: 30 * 24 * 3600,
+                purgeOnQuotaError: true,
+              },
+              // Opaque responses (status 0) are padded to megabytes each.
+              cacheableResponse: { statuses: [200] },
             },
           },
         ],

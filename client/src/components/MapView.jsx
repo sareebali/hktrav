@@ -23,6 +23,7 @@ export default function MapView({ lines = [], dots = [], focus }) {
   return (
     <MapContainer className="map" center={HONG_KONG} zoom={11}>
       <TileLayer
+        crossOrigin="anonymous"
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       />
