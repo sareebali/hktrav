@@ -184,3 +184,20 @@ test('lists two departures that read the same after midnight wraps', async () =>
   expect(await screen.findAllByText('00:10')).toHaveLength(2)
   expect(errors).not.toHaveBeenCalled()
 })
+
+test('counts each visit to a route', async () => {
+  serve()
+  const first = show('?stop=1')
+  await expanded(1)
+  first.unmount()
+  show('?stop=2')
+  await expanded(2)
+  expect(JSON.parse(localStorage.getItem('visits:v1'))).toEqual({ 'KMB|1A|O|1': 2 })
+})
+
+test('does not count a route that does not exist', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ error: 'x' }, { status: 404 }))
+  show()
+  await screen.findByText('Route not found.')
+  expect(localStorage.getItem('visits:v1')).toBeNull()
+})

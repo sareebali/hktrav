@@ -53,3 +53,18 @@ test('drops special departures that only repeat another card', () => {
   expect(dropRepeats(cards, etas).map((c) => c.serviceType)).toEqual([1, 3])
   expect(dropRepeats(cards, new Map())).toHaveLength(4)
 })
+
+test('puts the most visited routes first, then follows the chosen order', () => {
+  const cards = groupByRoute([
+    stop('a', 10, [route('1')]),
+    stop('b', 20, [route('2')]),
+    stop('c', 30, [route('3')]),
+    stop('d', 40, [route('4')]),
+  ])
+  const visits = { [cards[1].variantKey]: 2, [cards[2].variantKey]: 5 }
+  const at = (m) => [{ eta: new Date(Date.now() + m * 60000).toISOString() }]
+  const etas = new Map(cards.map((c, i) => [targetKey(c), at(9 - i)]))
+  const order = (mode) => sortCards(cards, etas, mode, visits).map((c) => c.route)
+  expect(order('nearest')).toEqual(['3', '2', '1', '4'])
+  expect(order('soonest')).toEqual(['3', '2', '4', '1'])
+})

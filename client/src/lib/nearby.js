@@ -13,13 +13,15 @@ export function groupByRoute(stops) {
   return [...cards.values()]
 }
 
-export function sortCards(cards, etasByKey, mode) {
+export function sortCards(cards, etasByKey, mode, visits = {}) {
+  const seen = (card) => visits[card.variantKey] ?? 0
   const next = (card) => {
     const eta = etasByKey.get(targetKey(card))?.find((e) => e.eta)
     return eta ? Date.parse(eta.eta) : Number.MAX_SAFE_INTEGER
   }
   return [...cards].sort(
     (a, b) =>
+      seen(b) - seen(a) ||
       (mode === 'soonest' ? next(a) - next(b) : 0) || a.stop.distance - b.stop.distance,
   )
 }

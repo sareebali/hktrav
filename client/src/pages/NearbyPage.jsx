@@ -17,9 +17,11 @@ import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { useOnRefresh } from '../lib/refresh.js'
 import { dropRepeats, groupByRoute, sortCards } from '../lib/nearby.js'
 import { load, save } from '../lib/storage.js'
+import { readVisits } from '../lib/visits.js'
 
 const CACHE = 'nearby:v1'
 const PAGE = 20
+const SORT = 'sort:v1'
 const MODES = { soonest: 'Soonest', nearest: 'Nearest' }
 const VIEWS = { route: 'By route', stop: 'By stop' }
 
@@ -46,7 +48,12 @@ export default function NearbyPage() {
   const nearby = useApi(path)
 
   const [cached] = useState(() => load(CACHE, null, (c) => Array.isArray(c.stops)))
-  const [mode, setMode] = useState('soonest')
+  const [mode, setMode] = useState(() => load(SORT, 'soonest', (m) => Object.hasOwn(MODES, m)))
+  const [visits] = useState(readVisits)
+  const chooseMode = (next) => {
+    save(SORT, next)
+    setMode(next)
+  }
   const [view, setView] = useState('route')
   const [mapOpen, setMapOpen] = useState(false)
   const [hovered, setHovered] = useState(null)
@@ -80,7 +87,11 @@ export default function NearbyPage() {
       : shown.flatMap((stop) => stop.routes.map((r) => ({ ...r, co: stop.co, stopId: stop.stopId }))),
   )
   const hasMore = view === 'route' ? cards.length > count : byDistance.length > shown.length
-  const sorted = sortCards(dropRepeats(visible, live.byKey), live.byKey, mode)
+  // Only the nearest page is reordered by visits, so "Show more" never shuffles the top.
+  const favoured = Object.fromEntries(
+    cards.slice(0, PAGE).map((c) => [c.variantKey, visits[c.variantKey] ?? 0]),
+  )
+  const sorted = sortCards(dropRepeats(visible, live.byKey), live.byKey, mode, favoured)
 
   useEffect(() => {
     if (!hasMore || !window.IntersectionObserver) return
@@ -140,7 +151,7 @@ export default function NearbyPage() {
           )}
           {view === 'route' && (
             <div className="toolbar">
-              <Segmented label="Sort by" options={MODES} value={mode} onChange={setMode} />
+              <Segmented label="Sort by" options={MODES} value={mode} onChange={chooseMode} />
             </div>
           )}
         </>

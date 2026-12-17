@@ -158,3 +158,28 @@ test('offers to change the location and to show the map', async () => {
   const toggle = screen.getByRole('button', { name: 'Show map' })
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
 })
+
+test('lifts visited routes among the nearest twenty only', async () => {
+  located()
+  api(stops(25))
+  localStorage.setItem('visits:v1', JSON.stringify({ 'KMB|3|O|1': 1, 'KMB|7|O|1': 4, 'KMB|23|O|1': 9 }))
+  show()
+  const cards = () => screen.getAllByRole('link', { name: /to END/ })
+  await screen.findByRole('link', { name: /to END 0/ })
+  fireEvent.click(screen.getByRole('button', { name: 'Nearest' }))
+  expect(cards()[0]).toHaveTextContent('to END 6')
+  expect(cards()[1]).toHaveTextContent('to END 2')
+  expect(cards()[2]).toHaveTextContent('to END 0')
+  fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+  expect(cards()[0]).toHaveTextContent('to END 6')
+})
+
+test('remembers the chosen order after a reload', async () => {
+  located()
+  api(stops(1))
+  const first = show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Nearest' }))
+  first.unmount()
+  show()
+  expect(screen.getByRole('button', { name: 'Nearest' })).toHaveAttribute('aria-pressed', 'true')
+})

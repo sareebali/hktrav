@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { variantKey } from '../api/eta.js'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import MapPane, { LazyMap } from '../components/MapPane.jsx'
@@ -13,6 +14,7 @@ import { useApi } from '../hooks/useApi.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { nearestStop } from '../lib/nearestStop.js'
+import { recordVisit } from '../lib/visits.js'
 
 
 const link = (v) => `/route/${v.co}/${v.route}/${v.bound}/${v.serviceType}`
@@ -28,6 +30,14 @@ function RouteView() {
   const [tapped, setTapped] = useState(null)
   const [mapOpen, setMapOpen] = useState(false)
   const [timesOpen, setTimesOpen] = useState(false)
+
+  const counted = useRef(false)
+  const loaded = detail.data && variantKey(detail.data)
+  useEffect(() => {
+    if (!loaded || counted.current) return
+    counted.current = true
+    recordVisit(loaded)
+  }, [loaded])
 
   if ([400, 404].includes(detail.error?.status)) return <EmptyState>Route not found.</EmptyState>
   if (detail.error) {
