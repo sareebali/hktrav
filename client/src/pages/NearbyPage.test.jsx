@@ -136,17 +136,6 @@ test('offers saved buses and busy places when location is off', async () => {
   expect(screen.queryByText(/Saved results from/)).not.toBeInTheDocument()
 })
 
-test('lists stops nearest first, each with its routes', async () => {
-  located()
-  api(stops(2).reverse())
-  show()
-  fireEvent.click(await screen.findByRole('button', { name: 'By stop' }))
-  const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-  expect(headings).toEqual(['STOP 0120 m', 'STOP 1121 m'])
-  expect(screen.getByRole('link', { name: /STOP 0/ })).toHaveAttribute('href', '/stop/KMB/S0')
-  expect(screen.queryByRole('button', { name: 'Soonest' })).not.toBeInTheDocument()
-})
-
 test('offers to change the location, and no sort or map toggle on the page', async () => {
   located()
   api(stops(1))
@@ -201,39 +190,6 @@ test('moves routes with no bus below routes that have one', async () => {
   await waitFor(() =>
     expect(screen.getAllByRole('link', { name: /to END/ })[0]).toHaveTextContent('to END 2'),
   )
-})
-
-const threeServices = () => {
-  const [stop] = stops(1)
-  return [{ ...stop, routes: [1, 2, 3].map((n) => ({ ...stop.routes[0], serviceType: n })) }]
-}
-
-test('labels special departures and drops repeats in the stop view', async () => {
-  located()
-  const soon = new Date(Date.now() + 3 * 60000).toISOString()
-  const later = new Date(Date.now() + 9 * 60000).toISOString()
-  vi.stubGlobal('fetch', async (url) => {
-    if (url.startsWith('/api/')) return Response.json(threeServices())
-    const entry = { route: '1', dir: 'O', seq: 1, eta_seq: 1 }
-    return Response.json({
-      data: [soon, soon, later].map((eta, i) => ({ ...entry, service_type: i + 1, eta })),
-    })
-  })
-  show()
-  fireEvent.click(await screen.findByRole('button', { name: 'By stop' }))
-  await waitFor(() => expect(screen.getAllByRole('link', { name: /to END 0/ })).toHaveLength(2))
-  expect(screen.getByRole('link', { name: /Special 3/ })).toHaveTextContent('9 min')
-})
-
-test('says when live times fail in the stop view', async () => {
-  located()
-  vi.stubGlobal('fetch', async (url) => {
-    if (url.startsWith('/api/')) return Response.json(stops(1))
-    throw new Error('blocked')
-  })
-  show()
-  fireEvent.click(await screen.findByRole('button', { name: 'By stop' }))
-  expect(await screen.findByText('Times unavailable')).toBeInTheDocument()
 })
 
 test('the map tab keeps a chosen place and shows its stops', async () => {

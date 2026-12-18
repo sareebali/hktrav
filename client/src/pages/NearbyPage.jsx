@@ -10,7 +10,6 @@ import RouteCard from '../components/RouteCard.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import Spinner from '../components/Spinner.jsx'
 import StaleNotice from '../components/StaleNotice.jsx'
-import StopList from '../components/StopList.jsx'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useNearbyPlace } from '../hooks/useNearbyPlace.js'
 import { useOnRefresh } from '../lib/refresh.js'
@@ -22,26 +21,11 @@ const CACHE = 'nearby:v1'
 const PAGE = 20
 // Visited routes are lifted among this many of the nearest, then the first PAGE are shown.
 const POOL = 50
-const VIEWS = { route: 'By route', stop: 'By stop' }
-
-function Segmented({ label, options, value, onChange }) {
-  return (
-    <div className="segmented" role="group" aria-label={label}>
-      {Object.entries(options).map(([key, text]) => (
-        <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>
-          {text}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 export default function NearbyPage() {
   const { chosen, name, coords, geo, nearby } = useNearbyPlace()
 
   const [cached] = useState(() => load(CACHE, null, (c) => Array.isArray(c.stops)))
   const [visits] = useState(readVisits)
-  const [view, setView] = useState('route')
   const [hovered, setHovered] = useState(null)
   const [count, setCount] = useState(PAGE)
   const more = useRef(null)
@@ -59,19 +43,8 @@ export default function NearbyPage() {
   const pool = cards
     .slice(0, Math.max(count, POOL))
     .map((card) => ({ ...card, stopName: card.stop.name }))
-  const byDistance = [...(stops ?? [])].sort((a, b) => a.distance - b.distance)
-  // Whole stops, until they account for as many routes as the card view would show.
-  const shown = []
-  for (const stop of byDistance) {
-    if (shown.reduce((n, s) => n + s.routes.length, 0) >= count) break
-    shown.push(stop)
-  }
-  const live = useLiveEtas(
-    view === 'route'
-      ? pool
-      : shown.flatMap((stop) => stop.routes.map((r) => ({ ...r, co: stop.co, stopId: stop.stopId }))),
-  )
-  const hasMore = view === 'route' ? cards.length > count : byDistance.length > shown.length
+  const live = useLiveEtas(pool)
+  const hasMore = cards.length > count
   // Only the nearest POOL are reordered by visits, so "Show more" never shuffles the top.
   const favoured = Object.fromEntries(
     pool.slice(0, POOL).map((c) => [c.variantKey, visits[c.variantKey] ?? 0]),
@@ -114,11 +87,6 @@ export default function NearbyPage() {
           </Link>
         </div>
       </div>
-      {!off && (
-        <div className="toolbar">
-          <Segmented label="View" options={VIEWS} value={view} onChange={setView} />
-        </div>
-      )}
       {off && (
         <div className="notice">
           <p>We can&rsquo;t see your location. Turn it on, or look up where you are.</p>
@@ -144,30 +112,21 @@ export default function NearbyPage() {
       {stops && !cards.length && <EmptyState>No bus stops within 500 m.</EmptyState>}
 
       <StaleNotice live={live} />
-      {view === 'route' ? (
-        <ul className={live.stale ? 'rows is-stale' : 'rows'}>
-          {sorted.map((card) => {
-            const hover = () => setHovered(`${card.stop.co}|${card.stopId}`)
-            return (
-              <li key={card.variantKey} onMouseEnter={hover} onFocus={hover}>
-                <RouteCard
-                  card={card}
-                  detail={`${card.stop.distance} m walk`}
-                  etas={live.byKey.get(targetKey(card))}
-                  unavailable={Boolean(live.error)}
-                />
-              </li>
-            )
-          })}
-        </ul>
-      ) : (
-        <StopList
-          stops={shown}
-          etasByKey={live.byKey}
-          stale={live.stale}
-          unavailable={Boolean(live.error)}
-        />
-      )}
+      <ul className={live.stale ? 'rows is-stale' : 'rows'}>
+        {sorted.map((card) => {
+          const hover = () => setHovered(`${card.stop.co}|${card.stopId}`)
+          return (
+            <li key={card.variantKey} onMouseEnter={hover} onFocus={hover}>
+              <RouteCard
+                card={card}
+                detail={`${card.stop.distance} m walk`}
+                etas={live.byKey.get(targetKey(card))}
+                unavailable={Boolean(live.error)}
+              />
+            </li>
+          )
+        })}
+      </ul>
       {hasMore && (
         <div className="notice" ref={more}>
           <button type="button" className="button" onClick={() => setCount((n) => n + PAGE)}>
