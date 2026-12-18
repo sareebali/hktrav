@@ -8,7 +8,7 @@ import RefreshButton from './RefreshButton.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 
 export default function AppShell() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const desktop = useMediaQuery('(min-width: 1024px)')
   const [pane, setPane] = useState(null)
   usePullToRefresh()
@@ -37,9 +37,12 @@ export default function AppShell() {
         </PaneContext>
       </main>
       <nav className="tabs" aria-label="Main">
-        <NavLink to="/" end>
+        <NavLink to={{ pathname: '/', search: pathname === '/map' ? search : '' }} end>
           Nearby
         </NavLink>
+        {!desktop && (
+          <NavLink to={{ pathname: '/map', search: pathname === '/' ? search : '' }}>Map</NavLink>
+        )}
         <NavLink to="/saved">Saved</NavLink>
         <NavLink to="/plan">Plan</NavLink>
       </nav>

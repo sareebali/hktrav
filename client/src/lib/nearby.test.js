@@ -24,7 +24,7 @@ test('keeps one card per variant, at its nearest stop', () => {
   ])
 })
 
-test('sorts by next bus or by distance', () => {
+test('sorts by next bus or by distance, with idle routes last', () => {
   const cards = groupByRoute([
     stop('a', 10, [route('seven')]),
     stop('b', 20, [route('none')]),
@@ -37,7 +37,25 @@ test('sorts by next bus or by distance', () => {
     [targetKey(cards[2]), at(2)],
   ])
   expect(sortCards(cards, etas, 'soonest').map((c) => c.route)).toEqual(['two', 'seven', 'none'])
-  expect(sortCards(cards, etas, 'nearest').map((c) => c.route)).toEqual(['seven', 'none', 'two'])
+  expect(sortCards(cards, etas, 'nearest').map((c) => c.route)).toEqual(['seven', 'two', 'none'])
+})
+
+test('keeps a visited route below routes with a bus, and unloaded times in place', () => {
+  const cards = groupByRoute([
+    stop('a', 10, [route('idle')]),
+    stop('b', 20, [route('loading')]),
+    stop('c', 30, [route('running')]),
+  ])
+  const etas = new Map([
+    [targetKey(cards[0]), []],
+    [targetKey(cards[2]), [{ eta: new Date(Date.now() + 60000).toISOString() }]],
+  ])
+  const visits = { [cards[0].variantKey]: 9 }
+  expect(sortCards(cards, etas, 'nearest', visits).map((c) => c.route)).toEqual([
+    'loading',
+    'running',
+    'idle',
+  ])
 })
 
 test('drops special departures that only repeat another card', () => {

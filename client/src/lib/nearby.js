@@ -13,6 +13,12 @@ export function groupByRoute(stops) {
   return [...cards.values()]
 }
 
+// Times that haven't loaded yet don't count as "no bus", so cards don't jump down while loading.
+const idle = (card, etasByKey) => {
+  const etas = etasByKey.get(targetKey(card))
+  return etas !== undefined && !etas.some((e) => e.eta)
+}
+
 export function sortCards(cards, etasByKey, mode, visits = {}) {
   const seen = (card) => visits[card.variantKey] ?? 0
   const next = (card) => {
@@ -21,6 +27,7 @@ export function sortCards(cards, etasByKey, mode, visits = {}) {
   }
   return [...cards].sort(
     (a, b) =>
+      idle(a, etasByKey) - idle(b, etasByKey) ||
       seen(b) - seen(a) ||
       (mode === 'soonest' ? next(a) - next(b) : 0) || a.stop.distance - b.stop.distance,
   )
@@ -47,4 +54,19 @@ export function dropRepeats(cards, etasByKey) {
       return !mine || (mine === theirs && other.serviceType < card.serviceType)
     })
   })
+}
+
+export function nearbyDots(coords, stops, hovered = null) {
+  const you = coords && [
+    { key: 'you', label: 'You', lat: Number(coords.lat), lng: Number(coords.lng), focused: true },
+  ]
+  return [
+    ...(you ?? []),
+    ...[...stops]
+      .sort((a, b) => a.distance - b.distance)
+      .map((stop) => {
+        const key = `${stop.co}|${stop.stopId}`
+        return { key, lat: stop.lat, lng: stop.lng, label: stop.name, focused: hovered === key }
+      }),
+  ]
 }

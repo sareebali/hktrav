@@ -84,15 +84,15 @@ test('shows cards with walking distance, countdown and a focused route link', as
   )
 })
 
-test('fetches times for the first 20 cards only, then more on request', async () => {
+test('fetches times for the nearest fifty, shows twenty, then more on request', async () => {
   located()
-  const fetch = api(stops(25))
+  const fetch = api(stops(60))
   show()
   const etaCalls = () => fetch.mock.calls.filter(([url]) => url.includes('stop-eta')).length
-  await waitFor(() => expect(etaCalls()).toBe(20))
+  await waitFor(() => expect(etaCalls()).toBe(50))
   expect(screen.getAllByRole('link', { name: /to END/ })).toHaveLength(20)
   fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
-  expect(screen.getAllByRole('link', { name: /to END/ })).toHaveLength(25)
+  expect(screen.getAllByRole('link', { name: /to END/ })).toHaveLength(40)
 })
 
 test('centres on a chosen stop without asking for location', async () => {
@@ -147,7 +147,7 @@ test('lists stops nearest first, each with its routes', async () => {
   expect(screen.queryByRole('button', { name: 'Soonest' })).not.toBeInTheDocument()
 })
 
-test('offers to change the location and to show the map', async () => {
+test('offers to change the location, and no sort or map toggle on the page', async () => {
   located()
   api(stops(1))
   show()
@@ -155,33 +155,52 @@ test('offers to change the location and to show the map', async () => {
     'href',
     '/search?pick=nearby',
   )
-  const toggle = screen.getByRole('button', { name: 'Show map' })
-  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('button', { name: 'Soonest' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Nearest' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Show map' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Use my location' })).not.toBeInTheDocument()
 })
 
-test('lifts visited routes among the nearest twenty only', async () => {
+test('lets a chosen place go back to the current location', async () => {
   located()
-  api(stops(25))
-  localStorage.setItem('visits:v1', JSON.stringify({ 'KMB|3|O|1': 1, 'KMB|7|O|1': 4, 'KMB|23|O|1': 9 }))
+  api(stops(1))
+  show('/?lat=22.2938&lng=114.1687&name=STAR%20FERRY')
+  expect(await screen.findByRole('link', { name: 'Use my location' })).toHaveAttribute('href', '/')
+})
+
+test('lifts visited routes among the nearest fifty, then shows twenty', async () => {
+  located()
+  api(stops(60))
+  localStorage.setItem(
+    'visits:v1',
+    JSON.stringify({ 'KMB|3|O|1': 1, 'KMB|7|O|1': 4, 'KMB|45|O|1': 9, 'KMB|58|O|1': 20 }),
+  )
   show()
   const cards = () => screen.getAllByRole('link', { name: /to END/ })
   await screen.findByRole('link', { name: /to END 0/ })
-  fireEvent.click(screen.getByRole('button', { name: 'Nearest' }))
-  expect(cards()[0]).toHaveTextContent('to END 6')
-  expect(cards()[1]).toHaveTextContent('to END 2')
-  expect(cards()[2]).toHaveTextContent('to END 0')
+  expect(cards()).toHaveLength(20)
+  expect(cards()[0]).toHaveTextContent('to END 44')
+  expect(cards()[1]).toHaveTextContent('to END 6')
+  expect(cards()[2]).toHaveTextContent('to END 2')
+  expect(cards()[3]).toHaveTextContent('to END 0')
+  expect(screen.queryByRole('link', { name: /to END 57/ })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
-  expect(cards()[0]).toHaveTextContent('to END 6')
+  expect(cards()[0]).toHaveTextContent('to END 44')
 })
 
-test('remembers the chosen order after a reload', async () => {
+test('moves routes with no bus below routes that have one', async () => {
   located()
-  api(stops(1))
-  const first = show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Nearest' }))
-  first.unmount()
+  const eta = new Date(Date.now() + 3 * 60000).toISOString()
+  vi.stubGlobal('fetch', async (url) => {
+    if (url.startsWith('/api/')) return Response.json(stops(3))
+    return Response.json({
+      data: [{ route: '3', dir: 'O', service_type: 1, seq: 1, eta_seq: 1, eta }],
+    })
+  })
   show()
-  expect(screen.getByRole('button', { name: 'Nearest' })).toHaveAttribute('aria-pressed', 'true')
+  await waitFor(() =>
+    expect(screen.getAllByRole('link', { name: /to END/ })[0]).toHaveTextContent('to END 2'),
+  )
 })
 
 const threeServices = () => {
@@ -215,4 +234,17 @@ test('says when live times fail in the stop view', async () => {
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'By stop' }))
   expect(await screen.findByText('Times unavailable')).toBeInTheDocument()
+})
+
+test('the map tab keeps a chosen place and shows its stops', async () => {
+  located()
+  api(stops(2))
+  const { default: App } = await import('../App.jsx')
+  window.history.pushState({}, '', '/?lat=22.2938&lng=114.1687&name=STAR%20FERRY')
+  render(<App />)
+  const tab = await screen.findByRole('link', { name: 'Map' })
+  expect(tab).toHaveAttribute('href', '/map?lat=22.2938&lng=114.1687&name=STAR%20FERRY')
+  fireEvent.click(tab)
+  expect(await screen.findByRole('heading', { name: 'Map near STAR FERRY' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Use my location' })).toHaveAttribute('href', '/map')
 })

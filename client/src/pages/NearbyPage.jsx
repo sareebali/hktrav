@@ -1,28 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { formatClock, targetKey } from '../api/eta.js'
+import Brand from '../components/Brand.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import LocationOff from '../components/LocationOff.jsx'
-import MapPane, { LazyMap } from '../components/MapPane.jsx'
+import MapPane from '../components/MapPane.jsx'
 import RouteCard from '../components/RouteCard.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import Spinner from '../components/Spinner.jsx'
 import StaleNotice from '../components/StaleNotice.jsx'
 import StopList from '../components/StopList.jsx'
-import { useApi } from '../hooks/useApi.js'
-import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
-import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import { useNearbyPlace } from '../hooks/useNearbyPlace.js'
 import { useOnRefresh } from '../lib/refresh.js'
-import { dropRepeats, groupByRoute, sortCards } from '../lib/nearby.js'
+import { dropRepeats, groupByRoute, nearbyDots, sortCards } from '../lib/nearby.js'
 import { load, save } from '../lib/storage.js'
 import { readVisits } from '../lib/visits.js'
 
 const CACHE = 'nearby:v1'
 const PAGE = 20
-const SORT = 'sort:v1'
-const MODES = { soonest: 'Soonest', nearest: 'Nearest' }
+// Visited routes are lifted among this many of the nearest, then the first PAGE are shown.
+const POOL = 50
 const VIEWS = { route: 'By route', stop: 'By stop' }
 
 function Segmented({ label, options, value, onChange }) {
@@ -38,26 +37,12 @@ function Segmented({ label, options, value, onChange }) {
 }
 
 export default function NearbyPage() {
-  const [params] = useSearchParams()
-  const chosen = params.get('lat') && params.get('lng')
-  const geo = useGeolocation({ enabled: !chosen })
-  const coords = chosen ? { lat: params.get('lat'), lng: params.get('lng') } : geo.coords
-  // Four decimals is about 10 m, so GPS jitter doesn't refetch.
-  const round = (n) => Number(Number(n).toFixed(4))
-  const path = coords && `/api/stops/nearby?lat=${round(coords.lat)}&lng=${round(coords.lng)}`
-  const nearby = useApi(path)
+  const { chosen, name, coords, geo, nearby } = useNearbyPlace()
 
   const [cached] = useState(() => load(CACHE, null, (c) => Array.isArray(c.stops)))
-  const [mode, setMode] = useState(() => load(SORT, 'soonest', (m) => Object.hasOwn(MODES, m)))
   const [visits] = useState(readVisits)
-  const chooseMode = (next) => {
-    save(SORT, next)
-    setMode(next)
-  }
   const [view, setView] = useState('route')
-  const [mapOpen, setMapOpen] = useState(false)
   const [hovered, setHovered] = useState(null)
-  const desktop = useMediaQuery('(min-width: 1024px)')
   const [count, setCount] = useState(PAGE)
   const more = useRef(null)
 
@@ -71,8 +56,8 @@ export default function NearbyPage() {
   const old = !nearby.data && !chosen && !off && cached
   const stops = nearby.data ?? (old ? cached.stops : null)
   const cards = stops ? groupByRoute(stops) : []
-  const visible = cards
-    .slice(0, count)
+  const pool = cards
+    .slice(0, Math.max(count, POOL))
     .map((card) => ({ ...card, stopName: card.stop.name }))
   const byDistance = [...(stops ?? [])].sort((a, b) => a.distance - b.distance)
   // Whole stops, until they account for as many routes as the card view would show.
@@ -83,15 +68,19 @@ export default function NearbyPage() {
   }
   const live = useLiveEtas(
     view === 'route'
-      ? visible
+      ? pool
       : shown.flatMap((stop) => stop.routes.map((r) => ({ ...r, co: stop.co, stopId: stop.stopId }))),
   )
   const hasMore = view === 'route' ? cards.length > count : byDistance.length > shown.length
-  // Only the nearest page is reordered by visits, so "Show more" never shuffles the top.
+  // Only the nearest POOL are reordered by visits, so "Show more" never shuffles the top.
   const favoured = Object.fromEntries(
-    cards.slice(0, PAGE).map((c) => [c.variantKey, visits[c.variantKey] ?? 0]),
+    pool.slice(0, POOL).map((c) => [c.variantKey, visits[c.variantKey] ?? 0]),
   )
-  const sorted = sortCards(dropRepeats(visible, live.byKey), live.byKey, mode, favoured)
+  const unique = dropRepeats(pool, live.byKey)
+  const sorted = [
+    ...sortCards(unique.slice(0, POOL), live.byKey, 'nearest', favoured),
+    ...sortCards(unique.slice(POOL), live.byKey, 'nearest'),
+  ].slice(0, count)
 
   useEffect(() => {
     if (!hasMore || !window.IntersectionObserver) return
@@ -106,55 +95,29 @@ export default function NearbyPage() {
     if (!chosen) geo.refresh()
   })
 
-  const you = coords && { key: 'you', label: 'You', ...coords }
-  const map = {
-    dots: [
-      ...(you ? [{ ...you, lat: Number(you.lat), lng: Number(you.lng), focused: true }] : []),
-      ...byDistance.map((stop) => ({
-        key: `${stop.co}|${stop.stopId}`,
-        lat: stop.lat,
-        lng: stop.lng,
-        label: stop.name,
-        focused: hovered === `${stop.co}|${stop.stopId}`,
-      })),
-    ],
-  }
+  const map = { dots: nearbyDots(coords, stops ?? [], hovered) }
 
   return (
     <>
       <MapPane {...map} />
+      <Brand />
       <div className="toolbar">
-        <h1>{chosen ? `Near ${params.get('name') || 'this point'}` : 'Buses near you'}</h1>
-        <Link className="button" to="/search?pick=nearby">
-          Change location
-        </Link>
+        <h1>{chosen ? `Near ${name || 'this point'}` : 'Buses near you'}</h1>
+        <div className="actions">
+          {chosen && (
+            <Link className="button" to="/">
+              Use my location
+            </Link>
+          )}
+          <Link className="button" to="/search?pick=nearby">
+            Change location
+          </Link>
+        </div>
       </div>
       {!off && (
-        <>
-          <div className="toolbar">
-            <Segmented label="View" options={VIEWS} value={view} onChange={setView} />
-            {!desktop && (
-              <button
-                type="button"
-                className="button"
-                aria-expanded={mapOpen}
-                onClick={() => setMapOpen(!mapOpen)}
-              >
-                {mapOpen ? 'Hide map' : 'Show map'}
-              </button>
-            )}
-          </div>
-          {!desktop && mapOpen && (
-            <div className="map-strip">
-              <LazyMap {...map} />
-            </div>
-          )}
-          {view === 'route' && (
-            <div className="toolbar">
-              <Segmented label="Sort by" options={MODES} value={mode} onChange={chooseMode} />
-            </div>
-          )}
-        </>
+        <div className="toolbar">
+          <Segmented label="View" options={VIEWS} value={view} onChange={setView} />
+        </div>
       )}
       {off && (
         <div className="notice">

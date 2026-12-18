@@ -119,7 +119,8 @@ input {
   max-width: 720px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   background: var(--surface);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -589,11 +590,46 @@ section > h2 {
 .toolbar + .toolbar {
   padding-top: 0;
 }
-.map-strip {
-  padding: 0 var(--space-4) var(--space-2);
+.map-full {
+  padding: 0 var(--space-4);
 }
-.map-strip .map {
-  height: 240px;
+.map-full .map {
+  height: calc(100dvh - 15rem);
+  min-height: 280px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) 0;
+}
+.brand svg {
+  width: 28px;
+  height: 28px;
+}
+.brand rect {
+  fill: var(--accent);
+}
+.brand path {
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.brand-name {
+  font-weight: 700;
+  font-size: var(--text-l);
+  letter-spacing: 0.01em;
+}
+.brand-line {
+  color: var(--muted);
+  font-size: var(--text-s);
 }
 .timetable {
   padding-bottom: var(--space-4);
@@ -714,7 +750,8 @@ section > h2 {
     position: static;
     grid-column: 1;
     grid-row: 1 / -1;
-    grid-template-columns: none;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
     align-content: start;
     width: 100%;
     border-top: 0;

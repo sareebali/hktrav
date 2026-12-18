@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import AppShell from './components/AppShell.jsx'
 import EmptyState from './components/EmptyState.jsx'
+import MapPage from './pages/MapPage.jsx'
 import NearbyPage from './pages/NearbyPage.jsx'
 import NoticesPage from './pages/NoticesPage.jsx'
 import PlannerPage from './pages/PlannerPage.jsx'
@@ -15,6 +16,7 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route path="/" element={<NearbyPage />} />
+          <Route path="/map" element={<MapPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/route/:co/:route/:bound/:serviceType" element={<RoutePage />} />
           <Route path="/stop/:co/:stopId" element={<StopPage />} />
