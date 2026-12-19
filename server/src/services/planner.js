@@ -3,6 +3,13 @@ import { notCtbDuplicate, variantColumns } from '../lib/variant.js'
 
 const TRANSFER_RADIUS = 100
 const WALK_PER_MINUTE = 80
+// Streets rarely run straight to the stop.
+const DETOUR = 1.3
+const CHANGE = 5
+const MAX_JOURNEYS = 8
+const WALK_ONLY = 300
+// A change is only worth showing when it is not much slower than going direct.
+const SLOWER_TRANSFER = 20
 const RIDE_PER_MINUTE = 300
 const CELL = 0.002
 const RELOAD_AFTER = 6 * 3600 * 1000
@@ -21,11 +28,15 @@ const variantKey = (v) => `${v.co}|${v.route}|${v.bound}|${v.serviceType}`
 const stopKey = (s) => `${s.co}|${s.stopId}`
 const metresBetween = (a, b) => haversine(a.lat, a.lng, b.lat, b.lng)
 const cell = (lat, lng) => [Math.floor(lat / CELL), Math.floor(lng / CELL)]
+const walkMinutes = (metres) => (metres * DETOUR) / WALK_PER_MINUTE
 
 export function buildPlanner(rows, variants, timetables = []) {
   const hours = Map.groupBy(timetables, variantKey)
   const info = new Map(variants.map((v) => [variantKey(v), v]))
-  const lines = Map.groupBy(rows.filter((r) => info.has(variantKey(r))), variantKey)
+  const lines = Map.groupBy(
+    rows.filter((r) => info.has(variantKey(r))),
+    variantKey,
+  )
   const calls = new Map()
   const points = new Map()
   const grid = new Map()
@@ -127,19 +138,43 @@ export function buildPlanner(rows, variants, timetables = []) {
     }
   }
 
-  function journey(legs, walk) {
-    const riding = legs.reduce((sum, l) => sum + l.minutes, 0)
+  // Walks are the metres before, between and after the buses.
+  function journey(legs, walks, ends) {
+    const place = (p, name) => ({ lat: p.lat, lng: p.lng, name })
+    const points = [
+      place(ends.from, null),
+      ...legs.flatMap((l) => [place(l.board, l.board.name), place(l.alight, l.alight.name)]),
+      place(ends.to, null),
+    ]
+    const steps = walks.flatMap((metres, i) => {
+      const [from, to] = points.slice(i * 2, i * 2 + 2)
+      const walk = {
+        type: 'walk',
+        from,
+        to,
+        metres,
+        minutes: Math.round(walkMinutes(metres)),
+        path: [
+          [from.lat, from.lng],
+          [to.lat, to.lng],
+        ],
+      }
+      return legs[i] ? [walk, { type: 'bus', leg: legs[i] }] : [walk]
+    })
     const fares = legs.map((l) => l.fare)
     return {
       legs,
-      walkMetres: Math.round(walk),
+      steps,
+      walkMetres: Math.round(walks.reduce((a, b) => a + b)),
       stopCount: legs.reduce((sum, l) => sum + l.stops, 0),
       fare: fares.includes(null) ? null : Math.round(fares.reduce((a, b) => a + b) * 10) / 10,
-      minutes: Math.round(riding + walk / WALK_PER_MINUTE + 5 * (legs.length - 1)),
+      minutes:
+        steps.reduce((sum, s) => sum + (s.minutes ?? s.leg.minutes), 0) +
+        CHANGE * (legs.length - 1),
     }
   }
 
-  function direct(starts, ends, now) {
+  function direct(starts, ends, now, points) {
     const found = new Map()
     for (const [key, boardings] of starts) {
       let best
@@ -147,16 +182,16 @@ export function buildPlanner(rows, variants, timetables = []) {
         if (!runs(key, o.i, now)) continue
         for (const d of ends.get(key) ?? []) {
           if (o.i < d.i && (!best || o.walk + d.walk < best.walk)) {
-            best = { from: o.i, to: d.i, walk: o.walk + d.walk }
+            best = { from: o.i, to: d.i, walk: o.walk + d.walk, walks: [o.walk, d.walk] }
           }
         }
       }
-      if (best) found.set(key, journey([leg(key, best.from, best.to)], best.walk))
+      if (best) found.set(key, journey([leg(key, best.from, best.to)], best.walks, points))
     }
     return found
   }
 
-  function transfers(starts, ends, skip, now) {
+  function transfers(starts, ends, skip, now, points) {
     // Where a second bus can be boarded to reach the destination.
     const onward = new Map()
     for (const [key, alightings] of ends) {
@@ -191,14 +226,21 @@ export function buildPlanner(rows, variants, timetables = []) {
               if (info.get(next.key).route === route) continue
               const walk = start.walk + hop + next.walk
               const cost =
-                walk / WALK_PER_MINUTE + (ridden - start.ridden) / RIDE_PER_MINUTE + (t - start.i) * 0.3
+                walkMinutes(walk) + (ridden - start.ridden) / RIDE_PER_MINUTE + (t - start.i) * 0.3
               const pair = `${first}>${next.key}`
               const onwardCost = cost + (next.to - next.i) * 0.3
               const reached =
-                now + ((ridden - start.ridden) / RIDE_PER_MINUTE + (t - start.i) * 0.3 + 5) * 60000
+                now +
+                ((ridden - start.ridden) / RIDE_PER_MINUTE + (t - start.i) * 0.3 + CHANGE) * 60000
               if (!runs(next.key, next.i, reached)) continue
               if (!best.has(pair) || onwardCost < best.get(pair).cost) {
-                best.set(pair, { cost: onwardCost, from: start.i, t, next, walk })
+                best.set(pair, {
+                  cost: onwardCost,
+                  from: start.i,
+                  t,
+                  next,
+                  walks: [start.walk, hop, next.walk],
+                })
                 changes.set(pair, [first, next.key])
               }
             }
@@ -211,28 +253,38 @@ export function buildPlanner(rows, variants, timetables = []) {
       }
     }
 
-    return [...best].map(([pair, { from, t, next, walk }]) => {
+    return [...best].map(([pair, { from, t, next, walks }]) => {
       const [first, second] = changes.get(pair)
-      return journey([leg(first, from, t), leg(second, next.i, next.to)], walk)
+      return journey([leg(first, from, t), leg(second, next.i, next.to)], walks, points)
     })
   }
 
-  const orders = {
-    time: () => 0,
-    fare: (a, b) => (a.fare ?? Infinity) - (b.fare ?? Infinity) || 0,
-    stops: (a, b) => a.stopCount - b.stopCount,
-  }
-
   return {
-    plan({ from, to, walkRadius = 400, sort = 'time', now = Date.now() }) {
+    plan({ from, to, walkRadius = 400, now = Date.now() }) {
+      const apart = metresBetween(from, to)
+      if (apart <= WALK_ONLY) {
+        return {
+          walkOnly: { metres: apart, minutes: Math.round(walkMinutes(apart)) },
+          journeys: [],
+        }
+      }
+      const points = { from, to }
       const starts = reachable(near(from, walkRadius))
       const ends = reachable(near(to, walkRadius))
-      const straight = direct(starts, ends, now)
-      let journeys = [...straight.values()]
-      if (journeys.length < 3) journeys = journeys.concat(transfers(starts, ends, straight, now))
-      return journeys
-        .sort((a, b) => orders[sort](a, b) || a.minutes - b.minutes)
-        .slice(0, 10)
+      const straight = direct(starts, ends, now, points)
+      const fastest = Math.min(...[...straight.values()].map((j) => j.minutes))
+      const changing = transfers(starts, ends, straight, now, points).filter(
+        (j) => j.minutes <= fastest + SLOWER_TRANSFER,
+      )
+      const seen = new Set()
+      const journeys = [...straight.values(), ...changing]
+        .sort((a, b) => a.minutes - b.minutes)
+        .filter((j) => {
+          const chain = j.legs.map((l) => l.route).join('>')
+          return !seen.has(chain) && seen.add(chain)
+        })
+        .slice(0, MAX_JOURNEYS)
+      return { walkOnly: null, journeys }
     },
   }
 }

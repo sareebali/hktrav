@@ -3,16 +3,24 @@ import { buildPlanner } from '../../src/services/planner.js'
 
 const north = (metres) => 22.3 + metres / 111320
 const at = (metres) => ({ lat: north(metres), lng: 114.17 })
-const places = { s1: 0, s2: 2000, s3: 4000, s3b: 4060, s4: 8000, s5: 6000 }
+const places = { s1: 0, s2: 2000, s3: 4000, s3b: 4060, s4: 8000, s5: 6000, far: 12000 }
 
 const variants = []
 const rows = []
-function line(co, route, stops, fare = 5) {
+function line(co, route, stops, fare = 5, into = { rows, variants }) {
+  const { rows, variants } = into
   const key = { co, route, bound: 'O', serviceType: 1 }
   variants.push({ ...key, destination: stops.at(-1), operator: co })
   stops.forEach((id, i) => {
     const last = i === stops.length - 1
-    rows.push({ ...key, seq: i + 1, stopId: id, name: id, ...at(places[id]), fare: last ? null : fare })
+    rows.push({
+      ...key,
+      seq: i + 1,
+      stopId: id,
+      name: id,
+      ...at(places[id]),
+      fare: last ? null : fare,
+    })
   })
 }
 
@@ -23,7 +31,14 @@ line('CTB', 'W', ['s3b', 's5'], 4)
 const planner = buildPlanner(rows, variants)
 
 const plan = (from, to, options) =>
-  planner.plan({ from: at(places[from]), to: at(places[to]), ...options })
+  planner.plan({ from: at(places[from]), to: at(places[to]), ...options }).journeys
+// A planner with extra lines, leaving the shared network alone.
+function wider(...extra) {
+  const into = { rows: [...rows], variants: [...variants] }
+  for (const [co, route, stops, fare = 5] of extra) line(co, route, stops, fare, into)
+  return buildPlanner(into.rows, into.variants)
+}
+const between = (p, from, to) => p.plan({ from: at(places[from]), to: at(places[to]) }).journeys
 const chain = (j) => j.legs.map((l) => l.route)
 
 test('finds a direct bus', () => {
@@ -57,16 +72,66 @@ test('never rides a route backwards', () => {
 })
 
 test('returns nothing when no stop is within walking distance', () => {
-  expect(planner.plan({ from: at(-5000), to: at(places.s3) })).toEqual([])
+  expect(planner.plan({ from: at(-5000), to: at(places.s3) })).toEqual({
+    walkOnly: null,
+    journeys: [],
+  })
 })
 
-test('sorts by fare with unknown fares last, or by stops', () => {
-  line('KMB', 'DEAR', ['s1', 's4'], 20)
-  line('KMB', 'UNKNOWN', ['s1', 's4'], null)
-  const wider = buildPlanner(rows, variants)
-  const search = (sort) => wider.plan({ from: at(places.s1), to: at(places.s4), sort })
-  expect(search('fare').map(chain)).toEqual([['X', 'Y'], ['DEAR'], ['UNKNOWN']])
-  expect(search('stops').map((j) => j.stopCount)).toEqual([1, 1, 3])
+test('offers two buses alongside a slower direct one, fastest first', () => {
+  const journeys = between(wider(['KMB', 'DEAR', ['s1', 's4'], 20]), 's1', 's4')
+  expect(journeys.map(chain)).toEqual([['DEAR'], ['X', 'Y']])
+  expect(journeys[0].minutes).toBeLessThan(journeys[1].minutes)
+})
+
+test('drops two buses that take over 20 minutes longer than a direct one', () => {
+  const detour = [
+    ['KMB', 'U', ['s1', 'far']],
+    ['KMB', 'V', ['far', 's4']],
+  ]
+  expect(between(wider(...detour), 's1', 's4').map(chain)).toContainEqual(['U', 'V'])
+  const withDirect = wider(...detour, ['KMB', 'DEAR', ['s1', 's4']])
+  expect(between(withDirect, 's1', 's4').map(chain)).not.toContainEqual(['U', 'V'])
+})
+
+test('keeps at most 8 journeys and one per chain of routes', () => {
+  const many = Array.from({ length: 10 }, (_, i) => ['KMB', `R${i}`, ['s1', 's2', 's3']])
+  const journeys = between(wider(...many, ['CTB', 'X', ['s1', 's3']]), 's1', 's3')
+  expect(journeys).toHaveLength(8)
+  expect(journeys.filter((j) => chain(j).join() === 'X')).toHaveLength(1)
+})
+
+test('walks to, between and from the buses', () => {
+  const [journey] = plan('s1', 's5')
+  expect(journey.steps.map((s) => s.type)).toEqual(['walk', 'bus', 'walk', 'bus', 'walk'])
+  const change = journey.steps[2]
+  expect(change).toMatchObject({ from: { name: 's3' }, to: { name: 's3b' }, minutes: 1 })
+  expect(change.path).toEqual([
+    [north(4000), 114.17],
+    [north(4060), 114.17],
+  ])
+  expect(journey.steps[1].leg).toBe(journey.legs[0])
+  expect(plan('s1', 's3')[0].steps.map((s) => s.type)).toEqual(['walk', 'bus', 'walk'])
+})
+
+test('times a walk at 80 m a minute with a third more for corners', () => {
+  const [journey] = planner.plan({ from: at(-300), to: at(places.s3) }).journeys
+  expect(journey.steps[0]).toMatchObject({ from: { name: null }, minutes: 5 })
+  expect(Math.round(journey.steps[0].metres)).toBe(300)
+})
+
+test('adds up walks, rides and 5 minutes for each change', () => {
+  for (const journey of plan('s1', 's5')) {
+    const steps = journey.steps.reduce((sum, s) => sum + (s.minutes ?? s.leg.minutes), 0)
+    expect(journey.minutes).toBe(steps + 5 * (journey.legs.length - 1))
+  }
+})
+
+test('says to walk when the two ends are close', () => {
+  const near = planner.plan({ from: at(0), to: at(250) })
+  expect(near.journeys).toEqual([])
+  expect(Math.round(near.walkOnly.metres)).toBe(250)
+  expect(near.walkOnly.minutes).toBe(4)
 })
 
 const hk = (text) => Date.parse(`${text}+08:00`)
@@ -82,7 +147,7 @@ const window = (route, day, start, end, co = 'KMB') => ({
 const timed = (times, when, to = 's3') =>
   buildPlanner(rows, variants, times)
     .plan({ from: at(places.s1), to: at(places[to]), now: hk(when) })
-    .map(chain)
+    .journeys.map(chain)
 
 // 2026-12-17 is a Thursday.
 test('offers a route only while its timetable is running', () => {

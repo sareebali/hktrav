@@ -17,6 +17,12 @@ test('plans a journey from the database', async () => {
   expect(body.journeys[0].legs[0]).toMatchObject({ route: '1A', destination: 'STAR FERRY' })
 })
 
-test.each([{ toLng: '' }, { toLat: 'x' }, { sort: 'foo' }])('rejects %o', async (bad) => {
+test('ignores the old sort option and says when walking is enough', async () => {
+  const { body, status } = await api.get('/api/plan').query({ ...good, sort: 'foo' })
+  expect(status).toBe(200)
+  expect(body.walkOnly).toBeNull()
+})
+
+test.each([{ toLng: '' }, { toLat: 'x' }])('rejects %o', async (bad) => {
   expect((await api.get('/api/plan').query({ ...good, ...bad })).status).toBe(400)
 })

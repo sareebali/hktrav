@@ -9,12 +9,12 @@ function point(lat, lng) {
 }
 
 router.get('/', async (req, res) => {
-  const { fromLat, fromLng, toLat, toLng, sort = 'time' } = req.query
+  const { fromLat, fromLng, toLat, toLng } = req.query
   const from = point(fromLat, fromLng)
   const to = point(toLat, toLng)
-  if (!from || !to || !['time', 'fare', 'stops'].includes(sort)) {
+  if (!from || !to) {
     return res.status(400).json({ error: 'Invalid journey request' })
   }
   const planner = await req.app.locals.planner()
-  res.json({ journeys: planner.plan({ from, to, sort }) })
+  res.json(planner.plan({ from, to }))
 })
