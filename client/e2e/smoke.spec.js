@@ -43,8 +43,21 @@ test('a journey to Ocean Park is planned', async ({ page }) => {
   // Only buses running now are offered, so late at night there may be nothing to open.
   if (await none.isVisible()) return
   await expect(page.locator('.journey').first()).toContainText('min')
-  await page.locator('.journey').first().click()
+  await expect(page.locator('.journey').first()).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText(/Board at/).first()).toBeVisible()
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible()
+})
+
+test('a destination is picked by place name', async ({ page }) => {
+  await page.goto('/plan')
+  await page.getByRole('link', { name: /^To / }).click()
+  await page.getByRole('combobox').fill('ocean park')
+  await page
+    .getByRole('button', { name: /Ocean Park/i })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/\/plan\?.*toName=/)
+  await expect(page.getByRole('link', { name: /^To / })).toContainText(/Ocean Park/i)
 })
 
 test('a saved stop survives a reload', async ({ page }) => {
@@ -56,16 +69,11 @@ test('a saved stop survives a reload', async ({ page }) => {
 })
 
 test('no page scrolls sideways', async ({ page }) => {
-  for (const path of [
-    '/',
-    '/search',
-    '/route/KMB/1A/O/1',
-    '/saved',
-    PARK,
-    '/notices',
-  ]) {
+  for (const path of ['/', '/search', '/route/KMB/1A/O/1', '/saved', PARK, '/notices']) {
     await page.goto(path)
-    await page.waitForLoadState('networkidle')
+    // The map's worker script never reports as finished, so the network is never idle.
+    await page.waitForLoadState('load')
+    await page.waitForTimeout(2000)
     expect(await sideways(page), path).toBeLessThanOrEqual(0)
   }
 })

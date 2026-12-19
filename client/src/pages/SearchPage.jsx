@@ -47,22 +47,12 @@ const placeItem = (p) => ({
   location: { name: p.name, lat: p.lat, lng: p.lng },
 })
 
-// Where a picked location goes: the nearby list, or one end of a journey.
-function pickTarget(params, pick, { name, lat, lng }) {
-  if (pick === 'nearby') return `/?${new URLSearchParams({ lat, lng, name })}`
-  const next = new URLSearchParams(params)
-  next.delete('pick')
-  next.set(`${pick}Lat`, lat)
-  next.set(`${pick}Lng`, lng)
-  next.set(`${pick}Name`, name)
-  return `/plan?${next}`
-}
-
 export default function SearchPage() {
   const navigate = useNavigate()
   const { key } = useLocation()
   const [params] = useSearchParams()
-  const pick = ['nearby', 'from', 'to'].find((p) => p === params.get('pick'))
+  // Choosing where "nearby" means; the planner has its own place picker.
+  const pick = params.get('pick') === 'nearby'
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   const [placeQuery, setPlaceQuery] = useState('')
@@ -120,7 +110,10 @@ export default function SearchPage() {
       heading,
       items
         .filter((item) => item.location)
-        .map((item) => ({ ...item, to: pickTarget(params, pick, item.location) })),
+        .map((item) => {
+          const { name, lat, lng } = item.location
+          return { ...item, to: `/?${new URLSearchParams({ lat, lng, name })}` }
+        }),
     ])
   }
   const results = sections.flatMap(([, items]) => items)

@@ -1,9 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import PlannerPage from './PlannerPage.jsx'
 
-vi.mock('../components/MapView.jsx', () => ({ default: () => null }))
+const drawn = vi.hoisted(() => ({ props: null }))
+vi.mock('../components/MapView.jsx', () => ({
+  default: (props) => {
+    drawn.props = props
+    return null
+  },
+}))
+beforeEach(() => {
+  drawn.props = null
+})
 
 const leg = (route, from, to, fare) => ({
   co: 'KMB',
@@ -14,18 +23,59 @@ const leg = (route, from, to, fare) => ({
   operator: 'KMB',
   board: { stopId: from, name: `STOP ${from}`, seq: 3, lat: 22.3, lng: 114.17 },
   alight: { stopId: to, name: `STOP ${to}`, seq: 9, lat: 22.31, lng: 114.18 },
-  path: [[22.3, 114.17]],
+  path: [
+    [22.3, 114.17],
+    [22.31, 114.18],
+  ],
   stops: 6,
   fare,
   minutes: 12,
 })
-const journey = { legs: [leg('1A', 'A', 'B', 6.7), leg('2', 'B', 'C', 5.1)], walkMetres: 240, stopCount: 12, fare: 11.8, minutes: 32 }
+const walk = (to, minutes, metres) => ({
+  type: 'walk',
+  from: { lat: 22.29, lng: 114.16, name: null },
+  to: { lat: 22.3, lng: 114.17, name: to },
+  metres,
+  minutes,
+  path: [
+    [22.29, 114.16],
+    [22.3, 114.17],
+  ],
+})
+const twoBuses = (() => {
+  const legs = [leg('1A', 'A', 'B', 6.7), leg('2', 'C', 'D', 5.1)]
+  return {
+    legs,
+    steps: [
+      walk('STOP A', 3, 200),
+      { type: 'bus', leg: legs[0] },
+      walk('STOP C', 1, 40),
+      { type: 'bus', leg: legs[1] },
+      walk(null, 4, 260),
+    ],
+    walkMetres: 500,
+    stopCount: 12,
+    fare: 11.8,
+    minutes: 37,
+  }
+})()
+const oneBus = (() => {
+  const legs = [leg('9', 'E', 'F', null)]
+  return {
+    legs,
+    steps: [walk('STOP E', 2, 150), { type: 'bus', leg: legs[0] }, walk(null, 0, 10)],
+    walkMetres: 160,
+    stopCount: 6,
+    fare: null,
+    minutes: 40,
+  }
+})()
 const ends = '?fromLat=22.3&fromLng=114.17&fromName=Home&toLat=22.31&toLng=114.18&toName=PIER'
 
-function serve(journeys = [journey]) {
+function serve(journeys = [twoBuses, oneBus], walkOnly = null) {
   const eta = new Date(Date.now() + 5 * 60000).toISOString()
   const fetch = vi.fn(async (url) => {
-    if (url.startsWith('/api/plan')) return Response.json({ journeys })
+    if (url.startsWith('/api/plan')) return Response.json({ walkOnly, journeys })
     return Response.json({
       data: [{ route: '1A', dir: 'O', service_type: 1, seq: 3, eta_seq: 1, eta }],
     })
@@ -45,18 +95,19 @@ const show = (query) =>
     </MemoryRouter>,
   )
 const planCalls = (fetch) => fetch.mock.calls.filter(([url]) => url.startsWith('/api/plan'))
+const cards = () => [...document.querySelectorAll('button.journey')]
 
-test('waits for a destination', () => {
+test('waits for a destination, picked by place', () => {
   const fetch = serve()
   show('?fromLat=22.3&fromLng=114.17&fromName=Home')
   expect(planCalls(fetch)).toHaveLength(0)
   expect(screen.getByRole('link', { name: 'To Choose a destination' })).toHaveAttribute(
     'href',
-    '/search?fromLat=22.3&fromLng=114.17&fromName=Home&pick=to',
+    '/plan/pick/to?fromLat=22.3&fromLng=114.17&fromName=Home',
   )
 })
 
-test('plans from your location once it is known', async () => {
+test('plans from your location by default', async () => {
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 22.3, longitude: 114.17 } }) },
@@ -64,32 +115,66 @@ test('plans from your location once it is known', async () => {
   const fetch = serve()
   show('?toLat=22.31&toLng=114.18&toName=PIER')
   await screen.findByText('$11.8')
+  expect(screen.getByRole('link', { name: 'From Your location' })).toHaveAttribute(
+    'href',
+    '/plan/pick/from?toLat=22.31&toLng=114.18&toName=PIER',
+  )
   expect(planCalls(fetch)[0][0]).toBe(
-    '/api/plan?fromLat=22.3&fromLng=114.17&toLat=22.31&toLng=114.18&sort=time',
+    '/api/plan?fromLat=22.3&fromLng=114.17&toLat=22.31&toLng=114.18',
   )
 })
 
-test('shows each journey with the first bus counting down', async () => {
+test('lists journeys in the order given with their total time', async () => {
   serve()
   show(ends)
-  expect(await screen.findByText('~32 min')).toBeInTheDocument()
-  expect(screen.getByText('240 m walk')).toBeInTheDocument()
-  expect(screen.getByText('$11.8')).toBeInTheDocument()
+  await screen.findByText('37 min')
+  expect(cards().map((c) => c.textContent)).toEqual([
+    expect.stringContaining('37 min'),
+    expect.stringContaining('40 min'),
+  ])
   await waitFor(() => expect(screen.getByText(/Next 1A/)).toHaveTextContent('5 min'))
-  fireEvent.click(screen.getByRole('button', { name: /1A.*2/ }))
-  expect(screen.getAllByText(/Board at/)).toHaveLength(2)
+  expect(screen.getByText('Fare not available')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Cheapest' })).not.toBeInTheDocument()
+})
+
+test('selects the first journey and draws its buses and walks', async () => {
+  serve()
+  show(ends)
+  await screen.findByText('37 min')
+  expect(cards()[0]).toHaveAttribute('aria-pressed', 'true')
+  await waitFor(() => expect(drawn.props?.lines).toEqual(twoBuses.legs.map((l) => l.path)))
+  expect(drawn.props.walks).toHaveLength(3)
+  expect(drawn.props.dots.map((d) => d.kind)).toEqual(expect.arrayContaining(['start', 'end']))
+})
+
+test('shows each step of the selected journey', async () => {
+  serve()
+  show(ends)
+  await screen.findByText('37 min')
+  expect(screen.getByText('Walk 3 min to STOP A')).toBeInTheDocument()
+  expect(screen.getByText('Walk 1 min to STOP C')).toBeInTheDocument()
+  expect(screen.getByText('Walk 4 min to PIER')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Board at STOP A/ })).toHaveAttribute(
     'href',
     '/route/KMB/1A/O/1?stop=3',
   )
 })
 
-test('asks again when sorted by fare', async () => {
-  const fetch = serve([{ ...journey, fare: null }])
+test('tapping another journey selects it and redraws', async () => {
+  serve()
   show(ends)
-  expect(await screen.findByText('Fare not available')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Cheapest' }))
-  await waitFor(() => expect(planCalls(fetch).at(-1)[0]).toContain('sort=fare'))
+  await screen.findByText('40 min')
+  fireEvent.click(cards()[1])
+  expect(cards()[1]).toHaveAttribute('aria-pressed', 'true')
+  expect(cards()[0]).toHaveAttribute('aria-pressed', 'false')
+  await waitFor(() => expect(drawn.props.lines).toEqual(oneBus.legs.map((l) => l.path)))
+  expect(screen.getByText('Walk to PIER')).toBeInTheDocument()
+})
+
+test('says to walk when the two ends are close', async () => {
+  serve([], { metres: 250, minutes: 4 })
+  show(ends)
+  expect(await screen.findByText(/close enough to walk/)).toHaveTextContent('about 4 min')
 })
 
 test('says when nothing connects the two', async () => {

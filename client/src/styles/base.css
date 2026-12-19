@@ -739,26 +739,163 @@ section > h2 {
 .journey {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-2) var(--space-3);
   width: 100%;
   padding: var(--space-3) var(--space-4);
-  border: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
   background: none;
+  color: inherit;
+  font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.journey-routes {
-  font-size: var(--text-xl);
+.journey[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.journey:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.journey-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: var(--space-1);
+}
+.strip-step {
+  display: inline-flex;
+  align-items: center;
+}
+.strip-gap {
+  width: 0.9rem;
+  height: 0.9rem;
+  margin: 0 2px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2.5;
+}
+.strip-walk {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: var(--text-s);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.walker {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.strip-bus {
+  display: inline-block;
+  min-width: 2.25rem;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 800;
-  overflow-wrap: anywhere;
+  text-align: center;
 }
 .journey-time {
+  grid-row: 1;
+  grid-column: 2;
   justify-self: end;
   align-self: center;
-  font-weight: 700;
+  font-size: var(--text-l);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.journey-detail {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
 }
 .journey-next {
-  justify-self: end;
+  color: var(--accent);
+  font-weight: 700;
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3) var(--space-6);
+}
+.step {
+  position: relative;
+  padding: var(--space-2) 0 var(--space-2) var(--space-6);
+}
+/* The timeline: dots for walking, a solid bar for riding. */
+.step::before {
+  content: '';
+  position: absolute;
+  left: 0.45rem;
+  top: 0;
+  bottom: 0;
+}
+.step-walk::before {
+  border-left: 3px dotted var(--muted);
+}
+.step-bus::before {
+  left: 0.3rem;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.step-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  color: inherit;
+  text-decoration: none;
+}
+.step-link:hover .row-title {
+  text-decoration: underline;
+}
+.planner-map .map {
+  height: 38vh;
+  min-height: 220px;
+  border-block: 1px solid var(--line);
+}
+.pick-row {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pick-row:hover {
+  background: var(--ground);
+}
+.pick-row:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.pick-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .bell {
   position: relative;

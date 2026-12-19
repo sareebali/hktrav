@@ -148,17 +148,6 @@ test('lists places that open the buses near them', async () => {
   )
 })
 
-test('picks a destination for the planner, keeping the other end', async () => {
-  cache([route('1A', 'STAR FERRY')])
-  server({ routes: [route('1A', 'STAR FERRY')], stops: [], places: [park] })
-  show('/search?pick=to&fromLat=22.3&fromLng=114.17&fromName=Home')
-  type('ocean')
-  fireEvent.click(await screen.findByRole('option', { name: /OCEAN PARK/ }))
-  expect(screen.getByRole('status', { name: '' })).toHaveTextContent(
-    '/plan?fromLat=22.3&fromLng=114.17&fromName=Home&toLat=22.2457&toLng=114.1746&toName=OCEAN+PARK',
-  )
-})
-
 test('offers only locations while picking one', async () => {
   cache([route('1A', 'STAR FERRY')])
   server({ routes: [route('1A', 'STAR FERRY')], stops: [], places: [] })
@@ -191,7 +180,14 @@ test('offers saved buses before anything is typed', () => {
 
 test('tells apart stops that share a name', async () => {
   cache([])
-  const stop = (stopId, towards) => ({ co: 'KMB', stopId, name: 'PIER', lat: 22.3, lng: 114.1, towards })
+  const stop = (stopId, towards) => ({
+    co: 'KMB',
+    stopId,
+    name: 'PIER',
+    lat: 22.3,
+    lng: 114.1,
+    towards,
+  })
   server({ routes: [], stops: [stop('A', ['CENTRAL']), stop('B', ['SHA TIN', 'MEI FOO'])] })
   show()
   type('pier')

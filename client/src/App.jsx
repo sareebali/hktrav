@@ -5,6 +5,7 @@ import MapPage from './pages/MapPage.jsx'
 import NearbyPage from './pages/NearbyPage.jsx'
 import NoticesPage from './pages/NoticesPage.jsx'
 import PlannerPage from './pages/PlannerPage.jsx'
+import PlacePickerPage from './pages/PlacePickerPage.jsx'
 import RoutePage from './pages/RoutePage.jsx'
 import SavedPage from './pages/SavedPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/stop/:co/:stopId" element={<StopPage />} />
           <Route path="/saved" element={<SavedPage />} />
           <Route path="/plan" element={<PlannerPage />} />
+          <Route path="/plan/pick/:end" element={<PlacePickerPage />} />
           <Route path="/notices" element={<NoticesPage />} />
           <Route
             path="*"
