@@ -137,6 +137,21 @@ test('lists journeys in the order given with their total time', async () => {
   expect(screen.queryByRole('button', { name: 'Cheapest' })).not.toBeInTheDocument()
 })
 
+test('says plainly when the first bus has no time', async () => {
+  serve().mockImplementation(async (url) =>
+    url.startsWith('/api/plan')
+      ? Response.json({ walkOnly: null, journeys: [twoBuses] })
+      : Response.json({
+          data: [{ route: '1A', dir: 'O', service_type: 1, seq: 3, eta_seq: 1, eta: null }],
+        }),
+  )
+  show(ends)
+  await waitFor(() =>
+    expect(document.querySelector('.journey-next')).toHaveTextContent('1A: No buses scheduled'),
+  )
+  expect(screen.queryByText(/Next 1A/)).not.toBeInTheDocument()
+})
+
 test('selects the first journey and draws its buses and walks', async () => {
   serve()
   show(ends)

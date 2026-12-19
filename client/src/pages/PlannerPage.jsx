@@ -166,11 +166,16 @@ export default function PlannerPage() {
                     selected={selected === i}
                     onSelect={() => setChosen({ path, index: i })}
                   >
-                    {etas && (
-                      <span className="journey-next">
-                        Next {journey.legs[0].route} <Countdown eta={etas[0]} small />
-                      </span>
-                    )}
+                    {etas &&
+                      (etas[0]?.eta ? (
+                        <span className="journey-next">
+                          Next {journey.legs[0].route} <Countdown eta={etas[0]} small />
+                        </span>
+                      ) : (
+                        <span className="journey-next journey-next-none">
+                          {journey.legs[0].route}: <Countdown eta={etas[0]} small />
+                        </span>
+                      ))}
                   </JourneyCard>
                 </li>
               )
