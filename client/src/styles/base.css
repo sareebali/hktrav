@@ -611,14 +611,13 @@ section > h2 {
   place-items: center;
   width: var(--tap);
   height: var(--tap);
+  border-radius: var(--radius);
+  /* Navy on light grounds; on dark ones it flips to teal so it doesn't sink into the page. */
+  background: light-dark(#0b1f33, #4fd1c5);
 }
 .brand svg {
-  width: 34px;
-  height: 34px;
-}
-/* Navy tile on light grounds; on dark ones it flips to teal so it doesn't sink into the page. */
-.brand-tile {
-  fill: light-dark(#0b1f33, #4fd1c5);
+  width: 1.6rem;
+  height: 1.6rem;
 }
 .brand-ring {
   fill: none;
