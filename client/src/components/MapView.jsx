@@ -1,46 +1,198 @@
-import 'leaflet/dist/leaflet.css'
-import { useEffect } from 'react'
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { Map as MapLibre, Popup, setWorkerUrl } from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { fitPoints, layers, styleUrl, toFeatures } from '../lib/mapLayers.js'
 
-const HONG_KONG = [22.3193, 114.1694]
+const HONG_KONG = [114.1694, 22.3193]
+const ENGLISH = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']]
+// Bundlers move the library away from the worker file it expects beside it.
+setWorkerUrl(workerUrl)
 
-// The pane and the sheet change size after the map is made, so it has to re-measure.
-function View({ focus, fit }) {
-  const map = useMap()
-  const [lat, lng] = focus ?? []
-  const bounds = JSON.stringify(fit)
-  useEffect(() => {
-    map.invalidateSize()
-    const points = JSON.parse(bounds)
-    if (lat !== undefined) map.setView([lat, lng], 16)
-    else if (points.length) map.fitBounds(points, { padding: [24, 24], maxZoom: 16 })
-  }, [map, lat, lng, bounds])
-  return null
+const media = (query) => window.matchMedia?.(query)
+const reducedMotion = () => Boolean(media('(prefers-reduced-motion: reduce)')?.matches)
+
+function readTheme() {
+  const chosen = document.documentElement.dataset.theme
+  if (chosen) return chosen
+  return media('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light'
 }
 
-export default function MapView({ lines = [], dots = [], focus }) {
-  const fit = lines.length ? lines.flat() : dots.map((d) => [d.lat, d.lng])
+// Follows both the theme button and the system setting.
+function subscribeTheme(change) {
+  const observer = new MutationObserver(change)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  const dark = media('(prefers-color-scheme: dark)')
+  dark?.addEventListener('change', change)
+  return () => {
+    observer.disconnect()
+    dark?.removeEventListener('change', change)
+  }
+}
+
+function bounds(points) {
+  const lngs = points.map((p) => p[0])
+  const lats = points.map((p) => p[1])
+  return [
+    [Math.min(...lngs), Math.min(...lats)],
+    [Math.max(...lngs), Math.max(...lats)],
+  ]
+}
+
+export default function MapView({
+  lines = [],
+  walks = [],
+  dots = [],
+  focus,
+  onDotClick,
+  onMove,
+  onLocate,
+}) {
+  const mapRef = useRef(null)
+  const [broken, setBroken] = useState(false)
+  const theme = useSyncExternalStore(subscribeTheme, readTheme)
+  const features = toFeatures({ lines, walks, dots })
+  const latest = useRef({})
+  useLayoutEffect(() => {
+    latest.current = { features, theme, onDotClick, onMove }
+  })
+
+  // Made with its element, so a browser that cannot draw it is known before anything else runs.
+  const attach = useCallback((box) => {
+    if (!box) return
+    let map
+    try {
+      map = new MapLibre({
+        container: box,
+        style: styleUrl(readTheme()),
+        center: HONG_KONG,
+        zoom: 11,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+        attributionControl: { compact: true },
+      })
+    } catch {
+      setBroken(true)
+      return
+    }
+    map.touchZoomRotate?.disableRotation()
+    mapRef.current = map
+
+    // A new style wipes what was drawn, so everything is added again after each one.
+    map.on('style.load', () => {
+      for (const layer of map.getStyle().layers) {
+        // Road shields show numbers, not names, and keep them.
+        const field = JSON.stringify(layer.layout?.['text-field'] ?? '')
+        if (field.includes('name')) map.setLayoutProperty(layer.id, 'text-field', ENGLISH)
+      }
+      const { features, theme } = latest.current
+      for (const [id, data] of Object.entries(features))
+        map.addSource(id, { type: 'geojson', data })
+      for (const layer of layers(theme)) map.addLayer(layer)
+    })
+    map.on('click', 'dots', (e) => {
+      const { key, label } = e.features[0].properties
+      if (latest.current.onDotClick) latest.current.onDotClick(key)
+      else if (label)
+        new Popup({ closeButton: false }).setLngLat(e.lngLat).setText(label).addTo(map)
+    })
+    map.on('mouseenter', 'dots', () => (map.getCanvas().style.cursor = 'pointer'))
+    map.on('mouseleave', 'dots', () => (map.getCanvas().style.cursor = ''))
+    map.on('moveend', () => {
+      const { lat, lng } = map.getCenter()
+      latest.current.onMove?.({ lat, lng, zoom: map.getZoom() })
+    })
+
+    // The pane and the sheet change size after the map is made.
+    const resize = typeof ResizeObserver === 'function' && new ResizeObserver(() => map.resize())
+    if (resize) resize.observe(box)
+    return () => {
+      if (resize) resize.disconnect()
+      map.remove()
+      mapRef.current = null
+    }
+  }, [])
+
+  const shownTheme = useRef(theme)
+  useEffect(() => {
+    if (!mapRef.current || shownTheme.current === theme) return
+    shownTheme.current = theme
+    mapRef.current.setStyle(styleUrl(theme), { diff: false })
+  }, [theme])
+
+  const data = JSON.stringify(features)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    for (const [id, collection] of Object.entries(JSON.parse(data)))
+      map.getSource(id)?.setData(collection)
+  }, [data])
+
+  const [lat, lng] = focus ?? []
+  const fit = JSON.stringify(fitPoints({ lines, walks, dots }))
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const animate = !reducedMotion()
+    if (lat !== undefined) {
+      const view = { center: [lng, lat], zoom: 16 }
+      if (animate) map.easeTo(view)
+      else map.jumpTo(view)
+      return
+    }
+    const points = JSON.parse(fit)
+    if (points.length) map.fitBounds(bounds(points), { padding: 48, maxZoom: 16, animate })
+  }, [lat, lng, fit])
+
+  if (broken) return <div className="map map-unavailable">Map unavailable</div>
+
+  const zoom = (direction) => mapRef.current?.[direction]({ animate: !reducedMotion() })
   return (
-    <MapContainer className="map" center={HONG_KONG} zoom={11}>
-      <TileLayer
-        crossOrigin="anonymous"
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      />
-      {lines.map((points, i) => (
-        <Polyline key={i} positions={points} pathOptions={{ className: 'route-line' }} />
-      ))}
-      {dots.map((d) => (
-        <CircleMarker
-          key={d.key}
-          center={[d.lat, d.lng]}
-          radius={d.focused ? 9 : 5}
-          pathOptions={{ className: d.focused ? 'stop-dot stop-dot-focused' : 'stop-dot' }}
+    <div className="map">
+      <div ref={attach} className="map-canvas" />
+      <div className="map-controls">
+        <button
+          type="button"
+          className="map-control"
+          aria-label="Zoom in"
+          onClick={() => zoom('zoomIn')}
         >
-          <Tooltip>{d.label}</Tooltip>
-        </CircleMarker>
-      ))}
-      <View focus={focus} fit={fit} />
-    </MapContainer>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="map-control"
+          aria-label="Zoom out"
+          onClick={() => zoom('zoomOut')}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14" />
+          </svg>
+        </button>
+        {onLocate && (
+          <button
+            type="button"
+            className="map-control"
+            aria-label="Show my location"
+            onClick={onLocate}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+            </svg>
+          </button>
+        )}
+      </div>
+    </div>
   )
 }

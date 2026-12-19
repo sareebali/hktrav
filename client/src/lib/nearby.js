@@ -29,7 +29,8 @@ export function sortCards(cards, etasByKey, mode, visits = {}) {
     (a, b) =>
       idle(a, etasByKey) - idle(b, etasByKey) ||
       seen(b) - seen(a) ||
-      (mode === 'soonest' ? next(a) - next(b) : 0) || a.stop.distance - b.stop.distance,
+      (mode === 'soonest' ? next(a) - next(b) : 0) ||
+      a.stop.distance - b.stop.distance,
   )
 }
 
@@ -58,7 +59,7 @@ export function dropRepeats(cards, etasByKey) {
 
 export function nearbyDots(coords, stops, hovered = null) {
   const you = coords && [
-    { key: 'you', label: 'You', lat: Number(coords.lat), lng: Number(coords.lng), focused: true },
+    { key: 'you', label: 'You', kind: 'you', lat: Number(coords.lat), lng: Number(coords.lng) },
   ]
   return [
     ...(you ?? []),

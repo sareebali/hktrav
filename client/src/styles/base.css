@@ -488,8 +488,84 @@ input {
 }
 
 .map {
+  position: relative;
   height: 320px;
   z-index: 0;
+  background: var(--ground);
+  overflow: hidden;
+}
+
+/* Beats the map library's own position: relative on its container. */
+.map .map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.map-unavailable {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.map-controls {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.map-control {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 2px 6px rgb(11 31 51 / 0.18);
+  cursor: pointer;
+}
+
+.map-control svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.map-control:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.map .maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--muted);
+  font: 0.6875rem var(--font);
+}
+
+.map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+.map .maplibregl-popup-content {
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--text-s) var(--font);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px rgb(11 31 51 / 0.2);
+}
+
+.map .maplibregl-popup-tip {
+  border-top-color: var(--surface);
+  border-bottom-color: var(--surface);
 }
 
 .map-sheet {
@@ -527,21 +603,6 @@ input {
     transition: none !important;
     animation: none !important;
   }
-}
-
-.route-line {
-  stroke: var(--accent);
-}
-
-.stop-dot {
-  stroke: #0b1f33;
-  fill: #ffffff;
-  fill-opacity: 1;
-}
-
-.stop-dot-focused {
-  stroke: #ffffff;
-  fill: #0a6b6b;
 }
 
 .star {

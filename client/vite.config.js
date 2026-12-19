@@ -27,7 +27,7 @@ export default defineConfig({
       },
       // Live times are never cached: an old countdown is worse than none.
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
@@ -35,13 +35,19 @@ export default defineConfig({
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'routes' },
           },
+          // Styles name the current tile set, so they are checked each time.
           {
-            urlPattern: /^https:\/\/[abc]\.tile\.openstreetmap\.org\//,
+            urlPattern: /^https:\/\/tiles\.openfreemap\.org\/styles\//,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'map-styles', cacheableResponse: { statuses: [200] } },
+          },
+          {
+            urlPattern: /^https:\/\/tiles\.openfreemap\.org\//,
             handler: 'CacheFirst',
             options: {
               cacheName: 'map-tiles',
               expiration: {
-                maxEntries: 200,
+                maxEntries: 400,
                 maxAgeSeconds: 30 * 24 * 3600,
                 purgeOnQuotaError: true,
               },

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { targetKey } from '../api/eta.js'
-import { dropRepeats, groupByRoute, sortCards } from './nearby.js'
+import { dropRepeats, groupByRoute, sortCards, nearbyDots } from './nearby.js'
 
 const route = (name, seq = 1) => ({
   co: 'KMB',
@@ -85,4 +85,9 @@ test('puts the most visited routes first, then follows the chosen order', () => 
   const order = (mode) => sortCards(cards, etas, mode, visits).map((c) => c.route)
   expect(order('nearest')).toEqual(['3', '2', '1', '4'])
   expect(order('soonest')).toEqual(['3', '2', '4', '1'])
+})
+
+test('marks where you are as its own kind of dot', () => {
+  const [you] = nearbyDots({ lat: 22.3, lng: 114.17 }, [])
+  expect(you).toMatchObject({ key: 'you', kind: 'you', lat: 22.3, lng: 114.17 })
 })
