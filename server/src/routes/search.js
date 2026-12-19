@@ -86,7 +86,10 @@ router.get('/', async (req, res) => {
       const callsAt = Map.groupBy(calls, variantKey)
       for (const c of picked) {
         const here = new Set(callsAt.get(variantKey(c)).map((x) => x.name))
-        const via = names.map((n) => n.name).filter((n) => here.has(n)).join(', ')
+        const via = names
+          .map((n) => n.name)
+          .filter((n) => here.has(n))
+          .join(', ')
         const { co, route, bound, serviceType, origin, destination, operator } = c
         routes.push({ co, route, bound, serviceType, origin, destination, operator, via })
       }
@@ -106,7 +109,10 @@ router.get('/places', async (req, res) => {
   )
   if (route.n) return res.json({ places: [] })
   try {
-    res.json({ places: await findPlaces(q) })
+    const lat = Number(req.query.lat || NaN)
+    const lng = Number(req.query.lng || NaN)
+    const near = Math.abs(lat) < 90 && Math.abs(lng) <= 180 ? { lat, lng } : undefined
+    res.json({ places: await findPlaces(q, near) })
   } catch (err) {
     console.error(err)
     res.json({ places: [], placesError: true })

@@ -1,0 +1,89 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "landuse",
+        "osm_value": "commercial",
+        "housenumber": "1",
+        "name": "Times Square",
+        "street": "勿地臣街 Matheson Street",
+        "district": "Wan Chai District",
+        "city": "Hong Kong",
+        "state": "Hong Kong",
+        "countrycode": "CN"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.1821064, 22.2783587]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "railway",
+        "osm_value": "subway_entrance",
+        "housenumber": "555",
+        "name": "Times Square",
+        "street": "Hennessy Road",
+        "district": "Wan Chai District",
+        "city": "Hong Kong",
+        "countrycode": "CN"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.1824142, 22.2783753]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "shop",
+        "osm_value": "mall",
+        "name": "Times Square",
+        "street": "Sharp Street East",
+        "district": "Wan Chai District",
+        "city": "Hong Kong",
+        "countrycode": "CN"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.1821412, 22.2783493]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "landuse",
+        "osm_value": "commercial",
+        "name": "Times Square Excellence",
+        "district": "Futian",
+        "city": "Shenzhen",
+        "state": "Guangdong Province",
+        "countrycode": "CN"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.0529519, 22.5360459]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "highway",
+        "osm_value": "bus_stop",
+        "name": "Times Square Excellence",
+        "street": "Fuhua Road",
+        "district": "Futian",
+        "city": "Shenzhen",
+        "state": "Guangdong Province",
+        "countrycode": "CN"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [114.0519049, 22.537598]
+      }
+    }
+  ]
+}
