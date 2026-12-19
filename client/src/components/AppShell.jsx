@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { PaneContext } from '../lib/pane.js'
 import { usePullToRefresh } from '../lib/pull.js'
+import Brand from './Brand.jsx'
 import NoticesBell from './NoticesBell.jsx'
 import RefreshButton from './RefreshButton.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
@@ -16,16 +17,10 @@ export default function AppShell() {
     <div className="shell">
       {pathname !== '/search' && (
         <header className="topbar">
+          <Brand />
           <Link to="/search" className="search-trigger" aria-label="Search route, place or stop">
             Search<span className="search-more"> route, place or stop</span>
           </Link>
-          {/^\/(route|stop)\//.test(pathname) && (
-            <Link to="/" className="button icon-button" aria-label="Home" title="Home">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 11l8-7 8 7M6 10v10h12V10" />
-              </svg>
-            </Link>
-          )}
           <NoticesBell />
           <RefreshButton />
           <ThemeToggle />

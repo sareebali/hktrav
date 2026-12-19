@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { variantKey } from '../api/eta.js'
+import Brand from '../components/Brand.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import MapPane from '../components/MapPane.jsx'
@@ -146,6 +147,7 @@ export default function SearchPage() {
     <>
       <MapPane />
       <div className="search-field">
+        <Brand />
         <label className="visually-hidden" htmlFor="search">
           {pick ? 'Choose a location' : 'Search route, place or stop'}
         </label>

@@ -393,6 +393,9 @@ input {
 }
 
 .search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
 }
 
@@ -603,33 +606,32 @@ section > h2 {
   gap: var(--space-2);
 }
 .brand {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4) 0;
+  gap: 6px;
+  min-height: var(--tap);
+  text-decoration: none;
 }
-.brand svg {
-  width: 28px;
-  height: 28px;
+/* The logo is a stencil, so it takes the theme's accent and stays readable on both grounds. */
+.brand-mark,
+.brand-mark span {
+  display: block;
+  width: 30px;
+  height: 30px;
+  mask: url('../assets/brand-shape.png') center / contain no-repeat;
+  -webkit-mask: url('../assets/brand-shape.png') center / contain no-repeat;
+  background: var(--accent);
 }
-.brand rect {
-  fill: var(--accent);
-}
-.brand path {
-  fill: none;
-  stroke: var(--on-accent);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.brand-mark span {
+  mask-image: url('../assets/brand-glyph.png');
+  -webkit-mask-image: url('../assets/brand-glyph.png');
+  background: var(--on-accent);
 }
 .brand-name {
   font-weight: 700;
-  font-size: var(--text-l);
-  letter-spacing: 0.01em;
-}
-.brand-line {
-  color: var(--muted);
-  font-size: var(--text-s);
+  font-size: 1.1rem;
+  color: var(--ink);
 }
 .timetable {
   padding-bottom: var(--space-4);
@@ -723,6 +725,13 @@ section > h2 {
 @media (max-width: 480px) {
   .search-more {
     display: none;
+  }
+  .topbar {
+    gap: 6px;
+    padding-inline: var(--space-3);
+  }
+  .topbar .search-trigger {
+    padding-inline: var(--space-2);
   }
 }
 @media (min-width: 1024px) {

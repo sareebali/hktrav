@@ -40,13 +40,13 @@ test('the top refresh button fetches live times again, spinning until they arriv
   window.history.pushState({}, '', '/')
 })
 
-test('a route page has a home button in the sticky top bar', () => {
+test('the brand links home from every screen, including search', () => {
   vi.stubGlobal('fetch', () => new Promise(() => {}))
-  window.history.pushState({}, '', '/route/KMB/1/O/1')
-  const { unmount } = render(<App />)
-  expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
-  unmount()
+  for (const path of ['/', '/route/KMB/1/O/1', '/saved', '/search']) {
+    window.history.pushState({}, '', path)
+    const { unmount } = render(<App />)
+    expect(screen.getByRole('link', { name: 'HKTrav home' })).toHaveAttribute('href', '/')
+    unmount()
+  }
   window.history.pushState({}, '', '/')
-  render(<App />)
-  expect(screen.queryByRole('link', { name: 'Home' })).not.toBeInTheDocument()
 })

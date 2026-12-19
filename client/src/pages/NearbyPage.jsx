@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { formatClock, targetKey } from '../api/eta.js'
-import Brand from '../components/Brand.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import LocationOff from '../components/LocationOff.jsx'
@@ -73,7 +72,6 @@ export default function NearbyPage() {
   return (
     <>
       <MapPane {...map} />
-      <Brand />
       <div className="toolbar">
         <h1>{chosen ? `Near ${name || 'this point'}` : 'Buses near you'}</h1>
         <div className="actions">
