@@ -1,0 +1,49 @@
+import { Link } from 'react-router'
+import { targetKey, variantKey } from '../api/eta.js'
+import { useLiveEtas } from '../hooks/useLiveEtas.js'
+import { dropRepeats } from '../lib/nearby.js'
+import { Countdown } from './Countdown.jsx'
+
+const SHOWN = 4
+
+// Sits over the map rather than covering it, so the map stays in reach.
+export default function StopSheet({ stop, onClose }) {
+  const cards = stop.routes.map((r) => ({ ...r, stopId: stop.stopId }))
+  const live = useLiveEtas(cards)
+  const next = (card) => {
+    const eta = live.byKey.get(targetKey(card))?.find((e) => e.eta)
+    return eta ? Date.parse(eta.eta) : Infinity
+  }
+  const shown = dropRepeats(cards, live.byKey)
+    .sort((a, b) => next(a) - next(b))
+    .slice(0, SHOWN)
+
+  return (
+    <section className="stop-sheet" aria-labelledby="stop-sheet-name">
+      <div className="stop-sheet-head">
+        <h2 id="stop-sheet-name">{stop.name}</h2>
+        <button type="button" className="map-control" aria-label="Close" onClick={onClose}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+      <ul className="stop-sheet-routes">
+        {shown.map((card) => {
+          const eta = live.byKey.get(targetKey(card))?.[0]
+          return (
+            <li key={`${variantKey(card)}|${card.seq}`}>
+              <span className="strip-bus">{card.route}</span>
+              <span className="row-detail">to {card.destination}</span>
+              {eta ? <Countdown eta={eta} small /> : <span />}
+            </li>
+          )
+        })}
+      </ul>
+      {cards.length > SHOWN && <p className="row-detail">and {cards.length - SHOWN} more routes</p>}
+      <Link className="button" to={`/stop/${stop.co}/${stop.stopId}`}>
+        Open stop
+      </Link>
+    </section>
+  )
+}

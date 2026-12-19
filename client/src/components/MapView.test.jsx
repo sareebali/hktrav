@@ -28,6 +28,10 @@ vi.mock('maplibre-gl', () => {
     addSource(id, source) {
       this.sources[id] = { ...source, setData: (data) => (this.sources[id].data = data) }
     }
+    queryRenderedFeatures(box, { layers }) {
+      this.calls.push(['query', box, layers])
+      return this.rendered ?? []
+    }
     getStyle() {
       return {
         layers: [
@@ -153,10 +157,23 @@ test('swaps between the light and dark maps with the theme and redraws', async (
   expect(map.sources.lines.data.features).toHaveLength(1)
 })
 
-test('tells the page which dot was tapped', () => {
+test('tells the page which dot was tapped, with a finger-sized target', () => {
   const onDotClick = vi.fn()
   const { map } = loaded({ dots, onDotClick })
-  map.emit('click:dots', { features: [{ properties: { key: 'a' } }] })
+  map.rendered = [
+    { properties: { key: 'far' }, geometry: { coordinates: [114.2, 22.4] } },
+    { properties: { key: 'a' }, geometry: { coordinates: [114.1, 22.3] } },
+  ]
+  map.project = ([lng]) => ({ x: lng === 114.1 ? 101 : 120, y: 100 })
+  map.emit('click', { point: { x: 100, y: 100 }, lngLat: { lng: 114.1, lat: 22.3 } })
+  expect(map.calls).toContainEqual([
+    'query',
+    [
+      [78, 78],
+      [122, 122],
+    ],
+    ['dots'],
+  ])
   expect(onDotClick).toHaveBeenCalledWith('a')
 })
 
@@ -187,4 +204,19 @@ test('jumps instead of gliding when motion is reduced', () => {
   const { map } = loaded({ focus: [22.3, 114.1], dots })
   expect(map.calls.map(([name]) => name)).toContain('jumpTo')
   expect(map.calls.map(([name]) => name)).not.toContain('easeTo')
+})
+
+test('centres again on the same place when asked again', () => {
+  const view = render(<MapView dots={dots} focus={[22.3, 114.1, 1]} />)
+  const [map] = maps
+  view.rerender(<MapView dots={dots} focus={[22.3, 114.1, 2]} />)
+  expect(map.calls.filter(([name]) => name === 'easeTo')).toHaveLength(2)
+})
+
+test('leaves the view alone when new dots arrive around a focus', () => {
+  const view = render(<MapView dots={dots} focus={[22.3, 114.1]} />)
+  const [map] = maps
+  const more = [...dots, { key: 'b', lat: 22.31, lng: 114.11, label: 'Stop B' }]
+  view.rerender(<MapView dots={more} focus={[22.3, 114.1]} />)
+  expect(map.calls.map(([name]) => name)).toEqual(['easeTo'])
 })

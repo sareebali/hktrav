@@ -12,6 +12,7 @@ import {
 import { fitPoints, layers, styleUrl, toFeatures } from '../lib/mapLayers.js'
 
 const HONG_KONG = [114.1694, 22.3193]
+const TAP = 44
 const ENGLISH = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']]
 // Bundlers move the library away from the worker file it expects beside it.
 setWorkerUrl(workerUrl)
@@ -98,11 +99,24 @@ export default function MapView({
         map.addSource(id, { type: 'geojson', data })
       for (const layer of layers(theme)) map.addLayer(layer)
     })
-    map.on('click', 'dots', (e) => {
-      const { key, label } = e.features[0].properties
+    // Dots are small, so a tap anywhere within a finger's width picks the nearest one.
+    map.on('click', ({ point, lngLat }) => {
+      const reach = TAP / 2
+      const near = map.queryRenderedFeatures(
+        [
+          [point.x - reach, point.y - reach],
+          [point.x + reach, point.y + reach],
+        ],
+        { layers: ['dots'] },
+      )
+      if (!near.length) return
+      const away = (f) => {
+        const at = map.project(f.geometry.coordinates)
+        return Math.hypot(at.x - point.x, at.y - point.y)
+      }
+      const { key, label } = near.reduce((a, b) => (away(b) < away(a) ? b : a)).properties
       if (latest.current.onDotClick) latest.current.onDotClick(key)
-      else if (label)
-        new Popup({ closeButton: false }).setLngLat(e.lngLat).setText(label).addTo(map)
+      else if (label) new Popup({ closeButton: false }).setLngLat(lngLat).setText(label).addTo(map)
     })
     map.on('mouseenter', 'dots', () => (map.getCanvas().style.cursor = 'pointer'))
     map.on('mouseleave', 'dots', () => (map.getCanvas().style.cursor = ''))
@@ -136,21 +150,26 @@ export default function MapView({
       map.getSource(id)?.setData(collection)
   }, [data])
 
-  const [lat, lng] = focus ?? []
+  // A third value asks to centre again on the same place.
+  const [lat, lng, again] = focus ?? []
+  const focused = lat !== undefined
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !focused) return
+    const view = { center: [lng, lat], zoom: 16 }
+    if (reducedMotion()) map.jumpTo(view)
+    else map.easeTo(view)
+  }, [focused, lat, lng, again])
+
   const fit = JSON.stringify(fitPoints({ lines, walks, dots }))
   useEffect(() => {
     const map = mapRef.current
-    if (!map) return
-    const animate = !reducedMotion()
-    if (lat !== undefined) {
-      const view = { center: [lng, lat], zoom: 16 }
-      if (animate) map.easeTo(view)
-      else map.jumpTo(view)
-      return
-    }
+    if (!map || focused) return
     const points = JSON.parse(fit)
-    if (points.length) map.fitBounds(bounds(points), { padding: 48, maxZoom: 16, animate })
-  }, [lat, lng, fit])
+    if (points.length) {
+      map.fitBounds(bounds(points), { padding: 48, maxZoom: 16, animate: !reducedMotion() })
+    }
+  }, [focused, fit])
 
   if (broken) return <div className="map map-unavailable">Map unavailable</div>
 

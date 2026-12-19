@@ -544,7 +544,7 @@ input {
   outline-offset: 2px;
 }
 
-.map .maplibregl-ctrl-attrib {
+.map .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background: color-mix(in srgb, var(--surface) 85%, transparent);
   color: var(--muted);
   font: 0.6875rem var(--font);
@@ -654,12 +654,78 @@ section > h2 {
 .toolbar + .toolbar {
   padding-top: 0;
 }
-.map-full {
-  padding: 0 var(--space-4);
+.map-explore {
+  position: relative;
 }
-.map-full .map {
-  height: calc(100dvh - 15rem);
-  min-height: 280px;
+/* Fills what the top bar and the tab bar leave. */
+.map-explore .map {
+  height: calc(
+    100dvh - var(--topbar, 69px) - var(--tap) - var(--space-6) - env(safe-area-inset-bottom)
+  );
+  min-height: 320px;
+}
+.map-hint {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgb(11 31 51 / 0.18);
+  pointer-events: none;
+}
+.map-place {
+  pointer-events: auto;
+  max-width: calc(100% - 7rem);
+  translate: 0 0;
+  left: var(--space-3);
+}
+.map-place a {
+  color: var(--accent);
+}
+.stop-sheet {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) * 2);
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(11 31 51 / 0.22);
+}
+.stop-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.stop-sheet-head h2 {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-l);
+}
+.stop-sheet-head .map-control {
+  flex: none;
+  box-shadow: none;
+}
+.stop-sheet-routes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.stop-sheet-routes li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
 }
 .actions {
   display: flex;
