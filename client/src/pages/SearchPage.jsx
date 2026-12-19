@@ -147,7 +147,6 @@ export default function SearchPage() {
     <>
       <MapPane />
       <div className="search-field">
-        <Brand />
         <label className="visually-hidden" htmlFor="search">
           {pick ? 'Choose a location' : 'Search route, place or stop'}
         </label>
@@ -169,6 +168,7 @@ export default function SearchPage() {
           }}
           onKeyDown={onKeyDown}
         />
+        <Brand />
       </div>
 
       <div id="results" role="listbox" aria-label="Results">

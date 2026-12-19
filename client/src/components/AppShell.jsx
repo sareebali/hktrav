@@ -17,10 +17,10 @@ export default function AppShell() {
     <div className="shell">
       {pathname !== '/search' && (
         <header className="topbar">
-          <Brand />
           <Link to="/search" className="search-trigger" aria-label="Search route, place or stop">
             Search<span className="search-more"> route, place or stop</span>
           </Link>
+          <Brand />
           <NoticesBell />
           <RefreshButton />
           <ThemeToggle />

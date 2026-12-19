@@ -395,7 +395,7 @@ input {
 .search-field {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
 }
 
@@ -607,31 +607,27 @@ section > h2 {
 }
 .brand {
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap);
-  text-decoration: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
 }
-/* The logo is a stencil, so it takes the theme's accent and stays readable on both grounds. */
-.brand-mark,
-.brand-mark span {
-  display: block;
-  width: 30px;
-  height: 30px;
-  mask: url('../assets/brand-shape.png') center / contain no-repeat;
-  -webkit-mask: url('../assets/brand-shape.png') center / contain no-repeat;
-  background: var(--accent);
+.brand svg {
+  width: 34px;
+  height: 34px;
 }
-.brand-mark span {
-  mask-image: url('../assets/brand-glyph.png');
-  -webkit-mask-image: url('../assets/brand-glyph.png');
-  background: var(--on-accent);
+/* Navy tile on light grounds; on dark ones it flips to teal so it doesn't sink into the page. */
+.brand-tile {
+  fill: light-dark(#0b1f33, #4fd1c5);
 }
-.brand-name {
-  font-weight: 700;
-  font-size: 1.1rem;
-  color: var(--ink);
+.brand-ring {
+  fill: none;
+  stroke: light-dark(#4fd1c5, #0b1f33);
+  stroke-width: 3.6;
+  stroke-linecap: round;
+}
+.brand-dot {
+  fill: light-dark(#ffffff, #0b1f33);
 }
 .timetable {
   padding-bottom: var(--space-4);
@@ -725,13 +721,6 @@ section > h2 {
 @media (max-width: 480px) {
   .search-more {
     display: none;
-  }
-  .topbar {
-    gap: 6px;
-    padding-inline: var(--space-3);
-  }
-  .topbar .search-trigger {
-    padding-inline: var(--space-2);
   }
 }
 @media (min-width: 1024px) {
