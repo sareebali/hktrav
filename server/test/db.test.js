@@ -12,6 +12,8 @@ test('migrate creates every table and can run twice', async () => {
   )
   expect(rows.map((r) => r.name).sort()).toEqual([
     'import_runs',
+    'place_sources',
+    'places',
     'route_shapes',
     'route_stops',
     'routes',

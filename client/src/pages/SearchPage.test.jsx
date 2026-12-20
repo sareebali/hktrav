@@ -146,6 +146,7 @@ test('lists places that open the buses near them', async () => {
     'href',
     '/?lat=22.2457&lng=114.1746&name=OCEAN+PARK',
   )
+  expect(screen.getByText('Places from Overture Maps and OpenStreetMap')).toBeInTheDocument()
 })
 
 test('offers only locations while picking one', async () => {

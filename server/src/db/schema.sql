@@ -62,3 +62,19 @@ CREATE TABLE IF NOT EXISTS route_shapes (
   path MEDIUMTEXT NOT NULL,
   PRIMARY KEY (co, route, bound, service_type)
 );
+
+CREATE TABLE IF NOT EXISTS places (
+  id VARCHAR(64) NOT NULL PRIMARY KEY,
+  name VARCHAR(200) NOT NULL,
+  squashed VARCHAR(200) NOT NULL,
+  kind VARCHAR(80),
+  address VARCHAR(300),
+  lat DECIMAL(9,6) NOT NULL,
+  lng DECIMAL(9,6) NOT NULL,
+  confidence FLOAT
+);
+
+CREATE TABLE IF NOT EXISTS place_sources (
+  source VARCHAR(20) NOT NULL PRIMARY KEY,
+  version VARCHAR(40) NOT NULL
+);

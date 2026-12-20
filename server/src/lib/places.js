@@ -1,22 +1,128 @@
+import { english } from './english.js'
+
 const TTL = 24 * 3600 * 1000
 const MAX = 500
 const LIMIT = 8
+const OURS = 6
 const SAME_PLACE = 80
 const HONG_KONG = '113.82,22.15,114.44,22.57'
-// Stops and station exits are not where people say they are going.
+// Stops and station exits are not where people say they are going, unless nothing else is.
 const SKIP = new Set(['bus_stop', 'subway_entrance', 'platform', 'stop_position'])
-const cache = new Map()
-
-const english = (text) =>
-  text
-    ?.replace(/[⺀-鿿豈-﫿＀-￯]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+const landmarkCache = new Map()
+const addressCache = new Map()
 
 const metres = (a, b) => {
   const y = (a.lat - b.lat) * 111320
   const x = (a.lng - b.lng) * 111320 * Math.cos((a.lat * Math.PI) / 180)
   return Math.hypot(x, y)
+}
+const like = (text) => text.replace(/[\\%_]/g, '\\$&')
+
+function remember(cache, key, value) {
+  cache.delete(key)
+  cache.set(key, { at: Date.now(), value })
+  if (cache.size > MAX) cache.delete(cache.keys().next().value)
+}
+const recall = (cache, key) => {
+  const hit = cache.get(key)
+  return hit && Date.now() - hit.at < TTL ? hit.value : undefined
+}
+
+// One of each place, in the order found.
+function merge(found) {
+  const places = []
+  for (const place of found) {
+    if (!place.name || !Number.isFinite(place.lat) || !Number.isFinite(place.lng)) continue
+    const same = (p) =>
+      p.name.toLowerCase() === place.name.toLowerCase() && metres(p, place) < SAME_PLACE
+    if (!places.some(same)) places.push(place)
+  }
+  return places.slice(0, LIMIT)
+}
+
+// Overture's places, imported into our own table. Spaces and punctuation are ignored, so
+// "chung king mansion" finds Chungking Mansions.
+async function ourPlaces(db, text, near) {
+  const squashed = text.toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (!squashed) return []
+  const word = like(text.toLowerCase().trim())
+  const closest = near ? 'POW(lat - ?, 2) + POW((lng - ?) * 0.92, 2)' : '-confidence'
+  const [rows] = await db.query(
+    `SELECT name, kind, address, lat, lng FROM places WHERE squashed LIKE ?
+     ORDER BY squashed LIKE ? DESC, (LOWER(name) LIKE ? OR LOWER(name) LIKE ?) DESC, ${closest}
+     LIMIT ${OURS}`,
+    [
+      `%${like(squashed)}%`,
+      `${like(squashed)}%`,
+      `${word}%`,
+      `% ${word}%`,
+      ...(near ? [near.lat, near.lng] : []),
+    ],
+  )
+  return rows.map((r) => ({
+    name: r.name,
+    address: r.address ?? '',
+    lat: Number(r.lat),
+    lng: Number(r.lng),
+    kind: r.kind,
+  }))
+}
+
+// Photon searches OpenStreetMap; it is run by Komoot.
+async function photon(text, near) {
+  const bias = near ? `&lat=${near.lat}&lon=${near.lng}` : ''
+  const res = await fetch(
+    `https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&limit=${LIMIT}&lang=en&bbox=${HONG_KONG}${bias}`,
+    { signal: AbortSignal.timeout(3000) },
+  )
+  if (!res.ok) throw new Error(`landmark lookup ${res.status}`)
+  return ((await res.json()).features ?? [])
+    .filter(({ properties: p }) => p.state === 'Hong Kong' || p.city === 'Hong Kong')
+    .map(({ properties: p, geometry }) => ({
+      name: english(p.name),
+      address: [english(p.street), english(p.district)].filter(Boolean).join(', '),
+      lat: geometry.coordinates[1],
+      lng: geometry.coordinates[0],
+      kind: p.osm_value,
+    }))
+}
+
+async function landmarks(text, near) {
+  const key = `${text.toLowerCase()}|${near ? `${near.lat.toFixed(2)},${near.lng.toFixed(2)}` : ''}`
+  const known = recall(landmarkCache, key)
+  if (known) return known
+
+  let found = await photon(text, near)
+  // Names are often written as one word ("Chungking") and typed as two.
+  if (found.length < 3 && /\s/.test(text)) {
+    found = found.concat(await photon(text.replace(/\s+/g, ''), near))
+  }
+  const named = new Set(found.filter((p) => !SKIP.has(p.kind)).map((p) => p.name.toLowerCase()))
+  const entrances = new Set()
+  found = found.flatMap((p) => {
+    if (!SKIP.has(p.kind)) return [p]
+    const name = p.name.toLowerCase()
+    if (named.has(name) || entrances.has(name)) return []
+    entrances.add(name)
+    return [{ ...p, kind: 'place' }]
+  })
+  remember(landmarkCache, key, found)
+  return found
+}
+
+export async function findPlaces(db, text, near) {
+  const [own, outside] = await Promise.allSettled([
+    ourPlaces(db, text, near),
+    landmarks(text, near),
+  ])
+  for (const result of [own, outside]) {
+    if (result.status === 'rejected') console.error(result.reason)
+  }
+  const places = merge([...(own.value ?? []), ...(outside.value ?? [])])
+  if (!places.length && [own, outside].some((r) => r.status === 'rejected')) {
+    throw new Error('place lookup failed')
+  }
+  return places
 }
 
 function toAddress({ Address }) {
@@ -28,56 +134,17 @@ function toAddress({ Address }) {
   return { name, address, lat: Number(geo.Latitude), lng: Number(geo.Longitude), kind: 'address' }
 }
 
-// Landmarks come from Photon, a search over OpenStreetMap run by Komoot.
-function toLandmark({ properties: p, geometry }) {
-  const [lng, lat] = geometry.coordinates
-  const address = [english(p.street), english(p.district)].filter(Boolean).join(', ')
-  return { name: english(p.name), address, lat, lng, kind: p.osm_value }
-}
-
-async function landmarks(text, near) {
-  const bias = near ? `&lat=${near.lat}&lon=${near.lng}` : ''
-  const res = await fetch(
-    `https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&limit=${LIMIT}&lang=en&bbox=${HONG_KONG}${bias}`,
-    { signal: AbortSignal.timeout(4000) },
-  )
-  if (!res.ok) throw new Error(`landmark lookup ${res.status}`)
-  return ((await res.json()).features ?? [])
-    .filter(({ properties: p }) => p.state === 'Hong Kong' || p.city === 'Hong Kong')
-    .filter(({ properties: p }) => !SKIP.has(p.osm_value))
-    .map(toLandmark)
-    .slice(0, LIMIT - 2)
-}
-
-async function addresses(text) {
+// Street addresses from the government's lookup, which is slower, so they are asked for apart.
+export async function findAddresses(text) {
+  const key = text.toLowerCase()
+  const known = recall(addressCache, key)
+  if (known) return known
   const res = await fetch(`https://www.als.gov.hk/lookup?q=${encodeURIComponent(text)}&n=10`, {
     headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(4000),
+    signal: AbortSignal.timeout(6000),
   })
   if (!res.ok) throw new Error(`address lookup ${res.status}`)
-  return ((await res.json()).SuggestedAddress ?? []).map(toAddress)
-}
-
-export async function findPlaces(text, near) {
-  const key = `${text.toLowerCase()}|${near ? `${near.lat.toFixed(2)},${near.lng.toFixed(2)}` : ''}`
-  const hit = cache.get(key)
-  if (hit && Date.now() - hit.at < TTL) return hit.places
-
-  const found = await Promise.allSettled([landmarks(text, near), addresses(text)])
-  if (found.every((f) => f.status === 'rejected')) throw found[0].reason
-  const places = []
-  for (const place of found.flatMap((f) => f.value ?? [])) {
-    if (!place.name || !Number.isFinite(place.lat) || !Number.isFinite(place.lng)) continue
-    const same = (p) =>
-      p.name.toLowerCase() === place.name.toLowerCase() && metres(p, place) < SAME_PLACE
-    if (!places.some(same)) places.push(place)
-  }
-  places.splice(LIMIT)
-  // A reply missing one service is not worth keeping for a day.
-  if (found.some((f) => f.status === 'rejected')) return places
-
-  cache.delete(key)
-  cache.set(key, { at: Date.now(), places })
-  if (cache.size > MAX) cache.delete(cache.keys().next().value)
+  const places = merge(((await res.json()).SuggestedAddress ?? []).map(toAddress))
+  remember(addressCache, key, places)
   return places
 }

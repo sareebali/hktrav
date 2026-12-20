@@ -1024,6 +1024,11 @@ section > h2 {
   min-height: 220px;
   border-block: 1px solid var(--line);
 }
+.credit {
+  padding: var(--space-3) var(--space-4);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
 .pick-row {
   display: grid;
   grid-template-columns: 1.5rem minmax(0, 1fr);

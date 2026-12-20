@@ -11,10 +11,20 @@ const times = {
   kind: 'mall',
 }
 
-function serve(reply = { places: [times] }) {
-  const fetch = vi.fn(async () =>
-    reply instanceof Error ? Promise.reject(reply) : Response.json(reply),
-  )
+const tower = {
+  name: 'TOWER ONE',
+  address: '1 MATHESON STREET, WAN CHAI DISTRICT',
+  lat: 22.27821,
+  lng: 114.18257,
+  kind: 'address',
+}
+
+// Places and street addresses come from two lookups.
+function serve(reply = { places: [times] }, streets = { places: [tower] }) {
+  const fetch = vi.fn(async (url) => {
+    const body = url.startsWith('/api/search/addresses') ? streets : reply
+    return body instanceof Error ? Promise.reject(body) : Response.json(body)
+  })
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
@@ -69,7 +79,12 @@ test('suggests places by name with their address, and no bus stops', async () =>
   type('times sq')
   expect(await screen.findByText('Times Square')).toBeInTheDocument()
   expect(screen.getByText('Matheson Street, Wan Chai District')).toBeInTheDocument()
-  expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/search/places?q=times%20sq'])
+  expect(await screen.findByText('TOWER ONE')).toBeInTheDocument()
+  expect(screen.getByText('Places from Overture Maps and OpenStreetMap')).toBeInTheDocument()
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    '/api/search/places?q=times%20sq',
+    '/api/search/addresses?q=times%20sq',
+  ])
 })
 
 test('looks near the start when there is one', async () => {
@@ -102,7 +117,7 @@ test('lists recent places when nothing is typed', () => {
 })
 
 test('says when places cannot be looked up', async () => {
-  serve({ places: [], placesError: true })
+  serve({ places: [], placesError: true }, { places: [], placesError: true })
   show('to', '')
   type('times sq')
   expect(await screen.findByText(/Couldn’t look up places/)).toBeInTheDocument()
@@ -121,4 +136,27 @@ test('removes one recent place, or clears them all', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Clear recent places' }))
   expect(screen.queryByRole('heading', { name: 'Recent' })).not.toBeInTheDocument()
   expect(JSON.parse(localStorage.getItem('recentPlaces:v1'))).toEqual([])
+})
+
+test('suggests from two letters, and shows what a place is when it has no address', async () => {
+  serve({ places: [{ ...times, name: 'Mecca', address: '', kind: 'fast_food_restaurant' }] })
+  show('to', '')
+  type('me')
+  expect(await screen.findByText('Mecca')).toBeInTheDocument()
+  expect(screen.getByText('Fast food restaurant')).toBeInTheDocument()
+})
+
+test('shows places without waiting for street addresses', async () => {
+  serve({ places: [times] }, new Promise(() => {}))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url) =>
+      url.startsWith('/api/search/addresses')
+        ? new Promise(() => {})
+        : Promise.resolve(Response.json({ places: [times] })),
+    ),
+  )
+  show('to', '')
+  type('times sq')
+  expect(await screen.findByText('Times Square')).toBeInTheDocument()
 })

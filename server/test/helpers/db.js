@@ -26,6 +26,8 @@ export async function truncateAll(pool) {
     'timetables',
     'import_runs',
     'route_shapes',
+    'places',
+    'place_sources',
   ]) {
     await pool.query(`TRUNCATE TABLE ${table}`)
   }

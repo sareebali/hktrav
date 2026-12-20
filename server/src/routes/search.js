@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { findPlaces } from '../lib/places.js'
+import { findAddresses, findPlaces } from '../lib/places.js'
 import { compareVariants, notCtbDuplicate, variantColumns } from '../lib/variant.js'
 
 const router = Router()
@@ -99,20 +99,31 @@ router.get('/', async (req, res) => {
   res.json({ routes, stops: stops.slice(0, MAX_STOPS) })
 })
 
-// Apart from the main search, so a slow address service never holds back routes and stops.
+// Apart from the main search, so a slow outside service never holds back routes and stops.
 router.get('/places', async (req, res) => {
   const q = String(req.query.q ?? '').trim()
-  if (q.length < 3) return res.json({ places: [] })
-  const [[route]] = await req.app.locals.db.query(
-    'SELECT COUNT(*) AS n FROM routes WHERE LOWER(route) = ?',
-    [q.toLowerCase()],
-  )
+  if (q.length < 2) return res.json({ places: [] })
+  const db = req.app.locals.db
+  const [[route]] = await db.query('SELECT COUNT(*) AS n FROM routes WHERE LOWER(route) = ?', [
+    q.toLowerCase(),
+  ])
   if (route.n) return res.json({ places: [] })
+  const lat = Number(req.query.lat || NaN)
+  const lng = Number(req.query.lng || NaN)
+  const near = Math.abs(lat) < 90 && Math.abs(lng) <= 180 ? { lat, lng } : undefined
   try {
-    const lat = Number(req.query.lat || NaN)
-    const lng = Number(req.query.lng || NaN)
-    const near = Math.abs(lat) < 90 && Math.abs(lng) <= 180 ? { lat, lng } : undefined
-    res.json({ places: await findPlaces(q, near) })
+    res.json({ places: await findPlaces(db, q, near) })
+  } catch (err) {
+    console.error(err)
+    res.json({ places: [], placesError: true })
+  }
+})
+
+router.get('/addresses', async (req, res) => {
+  const q = String(req.query.q ?? '').trim()
+  if (q.length < 3) return res.json({ places: [] })
+  try {
+    res.json({ places: await findAddresses(q) })
   } catch (err) {
     console.error(err)
     res.json({ places: [], placesError: true })

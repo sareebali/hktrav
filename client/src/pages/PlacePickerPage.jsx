@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import RemoveButton from '../components/RemoveButton.jsx'
 import Spinner from '../components/Spinner.jsx'
-import { useApi } from '../hooks/useApi.js'
+import { useGeolocation } from '../hooks/useGeolocation.js'
+import { describe, usePlaceSearch } from '../hooks/usePlaceSearch.js'
 import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
 import { load, save } from '../lib/storage.js'
 
@@ -60,24 +61,15 @@ export default function PlacePickerPage() {
     setRecent(next)
   }
   const [text, setText] = useState('')
-  const [query, setQuery] = useState('')
   const q = text.trim()
-
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(q), 400)
-    return () => clearTimeout(timer)
-  }, [q])
-
-  const near =
-    params.get('fromLat') &&
-    end === 'to' &&
-    `&lat=${params.get('fromLat')}&lng=${params.get('fromLng')}`
-  const lookup = useApi(
-    query.length >= 3 ? `/api/search/places?q=${encodeURIComponent(query)}${near || ''}` : null,
-  )
-  const current = query === q
-  const places = current ? lookup.data?.places : null
-  const failed = current && (lookup.error || lookup.data?.placesError)
+  // The destination is looked for near the start, or near you when you are the start.
+  const chosenStart = params.get('fromLat') && {
+    lat: params.get('fromLat'),
+    lng: params.get('fromLng'),
+  }
+  const geo = useGeolocation({ enabled: end === 'to' && !chosenStart })
+  const near = end === 'to' ? chosenStart || geo.coords : null
+  const { places, waiting, failed } = usePlaceSearch(text, near)
 
   const back = (place) => {
     const next = new URLSearchParams(params)
@@ -106,7 +98,7 @@ export default function PlacePickerPage() {
           id="place"
           className="search-input"
           role="combobox"
-          aria-expanded={Boolean(places?.length)}
+          aria-expanded={places.length > 0}
           aria-controls="place-results"
           inputMode="search"
           autoComplete="off"
@@ -171,30 +163,33 @@ export default function PlacePickerPage() {
             )}
           </>
         )}
-        {q.length > 0 && q.length < 3 && <p className="notice">Keep typing to see places.</p>}
-        {q.length >= 3 && !places && !failed && (
+        {q.length === 1 && <p className="notice">Keep typing to see places.</p>}
+        {waiting && !places.length && (
           <p className="notice">
             <Spinner />
           </p>
         )}
-        {failed && (
+        {failed && !places.length && (
           <p className="notice">Couldn’t look up places. Check your connection and try again.</p>
         )}
-        {places && !failed && places.length === 0 && (
+        {q.length >= 2 && !waiting && !failed && places.length === 0 && (
           <p className="notice">No places match “{q}”. Try a building, street or landmark.</p>
         )}
-        {places?.length > 0 && (
-          <ul className="rows">
-            {places.map((p) => (
-              <Row
-                key={`${p.name}|${p.lat}|${p.lng}`}
-                icon={p.kind === 'address' ? 'address' : 'place'}
-                title={p.name}
-                detail={p.address}
-                onClick={() => pick(p)}
-              />
-            ))}
-          </ul>
+        {places.length > 0 && (
+          <>
+            <ul className="rows">
+              {places.map((p) => (
+                <Row
+                  key={`${p.name}|${p.lat}|${p.lng}`}
+                  icon={p.kind === 'address' ? 'address' : 'place'}
+                  title={p.name}
+                  detail={p.address || describe(p.kind)}
+                  onClick={() => pick(p)}
+                />
+              ))}
+            </ul>
+            <p className="credit">Places from Overture Maps and OpenStreetMap</p>
+          </>
         )}
       </div>
     </>

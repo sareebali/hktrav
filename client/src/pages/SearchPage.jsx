@@ -13,6 +13,7 @@ import { useApi } from '../hooks/useApi.js'
 import { useFavourites } from '../hooks/useFavourites.js'
 import { useRecentSearches } from '../hooks/useRecentSearches.js'
 import { useRouteList } from '../hooks/useRouteList.js'
+import { describe, usePlaceSearch } from '../hooks/usePlaceSearch.js'
 
 const routeItem = (r) => ({
   key: variantKey(r),
@@ -44,7 +45,7 @@ const placeItem = (p) => ({
   key: `place|${p.lat}|${p.lng}|${p.name}`,
   to: `/?${new URLSearchParams({ lat: p.lat, lng: p.lng, name: p.name })}`,
   title: p.name,
-  detail: p.address,
+  detail: p.address || describe(p.kind),
   location: { name: p.name, lat: p.lat, lng: p.lng },
 })
 
@@ -56,7 +57,6 @@ export default function SearchPage() {
   const pick = params.get('pick') === 'nearby'
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
-  const [placeQuery, setPlaceQuery] = useState('')
   const [active, setActive] = useState(-1)
   const recent = useRecentSearches()
   const favourites = useFavourites()
@@ -68,19 +68,10 @@ export default function SearchPage() {
     return () => clearTimeout(timer)
   }, [q])
 
-  // Places come from an outside service, so they wait for a longer pause and load apart.
-  useEffect(() => {
-    const timer = setTimeout(() => setPlaceQuery(q), 500)
-    return () => clearTimeout(timer)
-  }, [q])
-
-  const lookup = useApi(
-    placeQuery.length >= 3 ? `/api/search/places?q=${encodeURIComponent(placeQuery)}` : null,
-  )
-  const current = placeQuery === q
-  const placed = current ? lookup.data : null
-  const placesFailed = current && (lookup.error || lookup.data?.placesError)
-  const placing = q.length >= 3 && !placed && !(current && lookup.error)
+  // Places come from outside services, so they load apart from routes and stops.
+  const placeSearch = usePlaceSearch(text)
+  const placesFailed = placeSearch.failed
+  const placing = placeSearch.waiting
 
   const server = useApi(query ? `/api/search?q=${encodeURIComponent(query)}` : null)
   // Only trust a response that belongs to what is typed now.
@@ -102,7 +93,7 @@ export default function SearchPage() {
     sections = [
       ['Routes', direct.map(routeItem)],
       ['Stops', (found?.stops ?? []).filter((s) => s.lat !== null).map(stopItem)],
-      ['Places', (placed?.places ?? []).map(placeItem)],
+      ['Places', placeSearch.places.map(placeItem)],
       ['Routes passing these stops', passing.map(routeItem)],
     ]
   }
@@ -218,6 +209,9 @@ export default function SearchPage() {
             ),
         )}
       </div>
+      {placeSearch.places.length > 0 && (
+        <p className="credit">Places from Overture Maps and OpenStreetMap</p>
+      )}
 
       {(waiting || (placing && !failed)) && !results.length && <Skeleton />}
       {waiting && results.length > 0 && (

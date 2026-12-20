@@ -1,0 +1,96 @@
+import { afterAll, beforeEach, expect, test } from 'vitest'
+import { importOverture } from '../../src/import/overture.js'
+import { testPool } from '../helpers/db.js'
+
+const pool = await testPool()
+beforeEach(async () => {
+  await pool.query('TRUNCATE TABLE places')
+  await pool.query('TRUNCATE TABLE place_sources')
+})
+afterAll(() => pool.end())
+
+const rows = [
+  {
+    id: 'a',
+    name: 'Mecca Halal Foods',
+    kind: 'restaurant',
+    street: 'Un Chau St, 340號, Fung Cheng Building, 地下4 舖',
+    locality: 'Cheung Sha Wan',
+    lat: 22.33753,
+    lng: 114.15665,
+    confidence: 0.95,
+  },
+  {
+    id: 'b',
+    name: 'Chungking Mansions 重慶大廈',
+    kind: 'shopping',
+    street: null,
+    locality: '尖沙咀',
+    lat: 22.2965,
+    lng: 114.1724,
+    confidence: 0.9,
+  },
+]
+const stored = async () =>
+  (await pool.query('SELECT id, name, squashed, kind, address FROM places ORDER BY id'))[0]
+
+test('stores places in English with a squashed name for matching', async () => {
+  const result = await importOverture(pool, { release: '2026-12-16.0', read: async () => rows })
+  expect(result).toEqual({ release: '2026-12-16.0', places: 2 })
+  expect(await stored()).toEqual([
+    {
+      id: 'a',
+      name: 'Mecca Halal Foods',
+      squashed: 'meccahalalfoods',
+      kind: 'restaurant',
+      address: 'Un Chau St, 340, Fung Cheng Building, 4',
+    },
+    {
+      id: 'b',
+      name: 'Chungking Mansions',
+      squashed: 'chungkingmansions',
+      kind: 'shopping',
+      address: '',
+    },
+  ])
+})
+
+test('tidies what removing the Chinese leaves, and keeps long names to size', async () => {
+  const odd = [
+    { ...rows[0], id: 'c', name: 'Hana-Musubi (花結)' },
+    { ...rows[0], id: 'd', name: 'A'.repeat(260), street: 'B'.repeat(400) },
+    { ...rows[0], id: 'e', name: 'Mecca', street: '欽州街37號西九龍中心', locality: '深水埗' },
+  ]
+  await importOverture(pool, { release: '2026-12-16.0', read: async () => odd })
+  const [c, d, e] = await stored()
+  expect(e.address).toBe('')
+  expect(c.name).toBe('Hana-Musubi')
+  expect(d.name).toHaveLength(200)
+  expect(d.address).toHaveLength(300)
+})
+
+test('skips a release it already has', async () => {
+  let reads = 0
+  const read = async () => {
+    reads += 1
+    return rows
+  }
+  await importOverture(pool, { release: '2026-12-16.0', read })
+  expect(await importOverture(pool, { release: '2026-12-16.0', read })).toEqual({
+    release: '2026-12-16.0',
+    skipped: true,
+  })
+  expect(reads).toBe(1)
+})
+
+test('keeps the old places when a release comes back empty', async () => {
+  await importOverture(pool, { release: '2026-12-16.0', read: async () => rows })
+  await expect(
+    importOverture(pool, { release: '2027-01-20.0', read: async () => [] }),
+  ).rejects.toThrow('no places')
+  expect(await stored()).toHaveLength(2)
+})
+
+test('refuses a release name that is not one', async () => {
+  await expect(importOverture(pool, { release: "x'; DROP" })).rejects.toThrow('release')
+})

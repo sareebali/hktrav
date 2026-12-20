@@ -95,30 +95,50 @@ test('caps short queries at 20 routes', async () => {
 })
 
 const places = (q, near = {}) => api.get('/api/search/places').query({ q, ...near })
+const addresses = (q) => api.get('/api/search/addresses').query({ q })
+const ours = [
+  ['a', 'Chungking Mansions', 'chungkingmansions', 'shopping', 'Nathan Rd', 22.2965, 114.1724, 0.9],
+  ['b', 'Tim Ho Wan', 'timhowan', 'restaurant', 'Sham Shui Po', 22.33, 114.16, 0.9],
+  ['c', 'Tim Ho Wan', 'timhowan', 'restaurant', 'Central', 22.285, 114.158, 0.95],
+  ['d', 'Mecca', 'mecca', 'restaurant', '', 22.3311, 114.1598, 0.6],
+  ['e', 'Happy Time Cafe', 'happytimecafe', 'cafe', 'Mong Kok', 22.32, 114.17, 0.99],
+]
+beforeAll(async () => {
+  await pool.query('TRUNCATE TABLE places')
+  await pool.query(
+    'INSERT INTO places (id, name, squashed, kind, address, lat, lng, confidence) VALUES ?',
+    [ours],
+  )
+})
+const names = (body) => body.places.map((p) => p.name)
 
-test('looks up places for longer text', async () => {
-  lookup.mockImplementation(answer({ addresses: als }))
-  const { body } = await places('ocean')
+test('finds our own places however the name is spaced', async () => {
+  const { body } = await places('chung king mansion')
   expect(body.places[0]).toEqual({
-    name: 'OCEAN PARK',
-    address: '180 WONG CHUK HANG ROAD, SOUTHERN DISTRICT',
-    lat: 22.24571,
-    lng: 114.17458,
-    kind: 'address',
+    name: 'Chungking Mansions',
+    address: 'Nathan Rd',
+    lat: 22.2965,
+    lng: 114.1724,
+    kind: 'shopping',
   })
-  await places('ocean')
-  expect(lookup).toHaveBeenCalledTimes(2)
 })
 
-test('lists Hong Kong landmarks before addresses, once each, in English', async () => {
-  lookup.mockImplementation(answer({ landmarks: photon, addresses: als }))
+test('puts names that start with the text first, then the nearest branch', async () => {
+  expect(names((await places('tim ho')).body).slice(0, 2)).toEqual(['Tim Ho Wan', 'Tim Ho Wan'])
+  const near = (await places('tim', { lat: 22.33, lng: 114.16 })).body.places
+  expect(near.slice(0, 2).map((p) => p.address)).toEqual(['Sham Shui Po', 'Central'])
+  expect(near[2].name).toBe('Happy Time Cafe')
+})
+
+test('suggests from two letters', async () => {
+  expect(names((await places('me')).body)).toContain('Mecca')
+  expect((await places('m')).body.places).toEqual([])
+})
+
+test('adds Hong Kong landmarks after our own, once each, in English', async () => {
+  lookup.mockImplementation(answer({ landmarks: photon }))
   const { body } = await places('times square')
-  expect(body.places.map((p) => p.name)).toEqual([
-    'Times Square',
-    'OCEAN PARK',
-    'BARRACK BLOCK A EAST WING',
-    'BARRACK BLOCK A WEST WING',
-  ])
+  expect(names(body)).toEqual(['Times Square'])
   expect(body.places[0]).toEqual({
     name: 'Times Square',
     address: 'Matheson Street, Wan Chai District',
@@ -128,11 +148,28 @@ test('lists Hong Kong landmarks before addresses, once each, in English', async 
   })
 })
 
-test('still lists addresses when the landmark lookup fails', async () => {
-  lookup.mockImplementation(answer({ landmarks: new Error('down'), addresses: als }))
-  const { body } = await places('ocean park')
-  expect(body.places[0].name).toBe('OCEAN PARK')
-  expect(body.placesError).toBeUndefined()
+test('keeps a station entrance when nothing else has its name', async () => {
+  const entrance = (name, lng) => ({
+    type: 'Feature',
+    properties: { name, osm_value: 'subway_entrance', city: 'Hong Kong', district: 'Central' },
+    geometry: { type: 'Point', coordinates: [lng, 22.285] },
+  })
+  lookup.mockImplementation(
+    answer({
+      landmarks: { features: [entrance('IFC Mall', 114.158), entrance('IFC Mall', 114.161)] },
+    }),
+  )
+  const { body } = await places('ifc mall')
+  expect(names(body)).toEqual(['IFC Mall'])
+  expect(body.places[0].kind).toBe('place')
+})
+
+test('asks again with the words joined when little is found', async () => {
+  lookup.mockImplementation(async (url) =>
+    Response.json(String(url).includes('q=bigstore') ? photon : { features: [] }),
+  )
+  const { body } = await places('big store')
+  expect(names(body)).toContain('Times Square')
 })
 
 test('looks for landmarks near the rider first', async () => {
@@ -141,15 +178,37 @@ test('looks for landmarks near the rider first', async () => {
   expect(photonUrl).toContain('lat=22.3&lon=114.17')
 })
 
-test('skips the place lookup for short text and exact route numbers', async () => {
-  await places('ab')
+test('still answers from our own places when the landmark lookup fails', async () => {
+  lookup.mockImplementation(answer({ landmarks: new Error('down') }))
+  const { body } = await places('mecca')
+  expect(names(body)).toEqual(['Mecca'])
+  expect(body.placesError).toBeUndefined()
+  expect((await places('nothing like it')).body).toEqual({ places: [], placesError: true })
+})
+
+test('skips the place lookup for exact route numbers', async () => {
   await places('101')
   expect(lookup).not.toHaveBeenCalled()
 })
 
-test('says when the place lookup fails', async () => {
-  lookup.mockRejectedValue(new Error('down'))
-  const res = await places('wong chuk hang')
+test('looks up street addresses apart, for longer text', async () => {
+  lookup.mockImplementation(answer({ addresses: als }))
+  const { body } = await addresses('ocean')
+  expect(body.places[0]).toEqual({
+    name: 'OCEAN PARK',
+    address: '180 WONG CHUK HANG ROAD, SOUTHERN DISTRICT',
+    lat: 22.24571,
+    lng: 114.17458,
+    kind: 'address',
+  })
+  await addresses('ocean')
+  expect(lookup).toHaveBeenCalledTimes(1)
+  expect((await addresses('oc')).body).toEqual({ places: [] })
+})
+
+test('says when the address lookup fails', async () => {
+  lookup.mockImplementation(answer({ addresses: new Error('down') }))
+  const res = await addresses('wong chuk hang')
   expect(res.status).toBe(200)
   expect(res.body).toEqual({ places: [], placesError: true })
 })
