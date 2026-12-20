@@ -7,12 +7,22 @@ import search from './routes/search.js'
 import stops from './routes/stops.js'
 import walk from './routes/walk.js'
 
-export function createApp({ db, planner } = {}) {
+export function createApp({ db, planner, ready } = {}) {
   const app = express()
   app.locals.db = db
   app.locals.planner = planner
   app.use(cors({ origin: process.env.CORS_ORIGIN || false }))
   app.use(express.json())
+
+  let schema
+  if (ready)
+    app.use((req, res, next) => {
+      schema ??= ready().catch((err) => {
+        schema = undefined
+        throw err
+      })
+      schema.then(() => next(), next)
+    })
 
   app.get('/api/health', (req, res) => res.json({ ok: true }))
   app.use('/api/routes', routes)

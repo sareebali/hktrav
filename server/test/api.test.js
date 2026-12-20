@@ -26,3 +26,29 @@ test('bad percent-encoding in the path is a 400', async () => {
   const res = await request(createApp({ db: {} })).get('/api/routes/KMB/%FF')
   expect(res.status).toBe(400)
 })
+
+test('requests wait for the schema to be ready', async () => {
+  let done = false
+  const app = createApp({
+    ready: async () => {
+      await new Promise((r) => setTimeout(r, 10))
+      done = true
+    },
+  })
+  await request(app).get('/api/health')
+  expect(done).toBe(true)
+})
+
+test('a failed schema check is a 500 and is tried again', async () => {
+  let calls = 0
+  const app = createApp({
+    ready: async () => {
+      calls++
+      if (calls === 1) throw new Error('db down')
+    },
+  })
+  expect((await request(app).get('/api/health')).status).toBe(500)
+  expect((await request(app).get('/api/health')).status).toBe(200)
+  expect((await request(app).get('/api/health')).status).toBe(200)
+  expect(calls).toBe(2)
+})

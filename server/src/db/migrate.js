@@ -9,7 +9,7 @@ export async function migrate(pool) {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const pool = createPool(process.env.DATABASE_URL, process.env.DB_SSL === 'true')
   await migrate(pool)
   await pool.end()
