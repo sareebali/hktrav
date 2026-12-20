@@ -65,7 +65,11 @@ router.get('/:co/:route/:bound/:serviceType', async (req, res) => {
      ORDER BY rs.seq`,
     key,
   )
-  res.json({ ...variant, stops })
+  const [[drawn]] = await db.query(
+    `SELECT path FROM route_shapes WHERE co = ? AND route = ? AND bound = ? AND service_type = ?`,
+    key,
+  )
+  res.json({ ...variant, stops, shape: drawn ? JSON.parse(drawn.path) : null })
 })
 
 router.get('/:co/:route/:bound/:serviceType/timetable', async (req, res) => {

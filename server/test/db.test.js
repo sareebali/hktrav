@@ -10,7 +10,12 @@ test('migrate creates every table and can run twice', async () => {
   const [rows] = await pool.query(
     "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'hktrav_test'",
   )
-  expect(rows.map((r) => r.name).sort()).toEqual(
-    ['import_runs', 'route_stops', 'routes', 'stops', 'timetables'],
-  )
+  expect(rows.map((r) => r.name).sort()).toEqual([
+    'import_runs',
+    'route_shapes',
+    'route_stops',
+    'routes',
+    'stops',
+    'timetables',
+  ])
 })

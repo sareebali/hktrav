@@ -1,9 +1,15 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import RoutePage from './RoutePage.jsx'
 
-vi.mock('../components/MapView.jsx', () => ({ default: () => null }))
+const drawn = vi.hoisted(() => ({ props: null }))
+vi.mock('../components/MapView.jsx', () => ({
+  default: (props) => {
+    drawn.props = props
+    return null
+  },
+}))
 
 const variant = {
   co: 'KMB',
@@ -25,11 +31,17 @@ const stops = [1, 2, 3].map((seq) => ({
 
 const noTimes = { WD: [], SAT: [], SUN: [] }
 
-function serve({ variants = [variant], eta = 2, remark = '', timetable = noTimes } = {}) {
+function serve({
+  variants = [variant],
+  eta = 2,
+  remark = '',
+  timetable = noTimes,
+  shape = null,
+} = {}) {
   vi.stubGlobal('fetch', async (url) => {
     if (url.endsWith('/timetable')) return Response.json(timetable)
     if (url === '/api/routes/KMB/1A') return Response.json({ variants })
-    if (url.startsWith('/api/routes/')) return Response.json({ ...variant, stops })
+    if (url.startsWith('/api/routes/')) return Response.json({ ...variant, stops, shape })
     const time = eta === null ? null : new Date(Date.now() + eta * 60000).toISOString()
     const entry = { route: '1A', dir: 'O', service_type: 1, eta_seq: 1, eta: time, rmk_en: remark }
     return Response.json({ data: [1, 2, 3].map((seq) => ({ ...entry, seq })) })
@@ -200,4 +212,19 @@ test('does not count a route that does not exist', async () => {
   show()
   await screen.findByText('Route not found.')
   expect(localStorage.getItem('visits:v1')).toBeNull()
+})
+
+test('draws the route along the roads it takes when that is known', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  const shape = [
+    [22.31, 114.17],
+    [22.32, 114.2],
+    [22.33, 114.17],
+  ]
+  serve({ shape })
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Map' }))
+  await waitFor(() => expect(drawn.props?.lines).toEqual([shape]))
 })

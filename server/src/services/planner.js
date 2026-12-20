@@ -1,4 +1,5 @@
 import { haversine } from '../lib/geo.js'
+import { between } from '../lib/shape.js'
 import { notCtbDuplicate, variantColumns } from '../lib/variant.js'
 
 const TRANSFER_RADIUS = 100
@@ -30,8 +31,9 @@ const metresBetween = (a, b) => haversine(a.lat, a.lng, b.lat, b.lng)
 const cell = (lat, lng) => [Math.floor(lat / CELL), Math.floor(lng / CELL)]
 const walkMinutes = (metres) => (metres * DETOUR) / WALK_PER_MINUTE
 
-export function buildPlanner(rows, variants, timetables = []) {
+export function buildPlanner(rows, variants, timetables = [], shapes = []) {
   const hours = Map.groupBy(timetables, variantKey)
+  const drawn = new Map(shapes.map((s) => [variantKey(s), s.path]))
   const info = new Map(variants.map((v) => [variantKey(v), v]))
   const lines = Map.groupBy(
     rows.filter((r) => info.has(variantKey(r))),
@@ -131,7 +133,9 @@ export function buildPlanner(rows, variants, timetables = []) {
       operator,
       board: point(stops[from]),
       alight: point(stops[to]),
-      path: stops.slice(from, to + 1).map((s) => [s.lat, s.lng]),
+      path:
+        (drawn.has(key) ? between(drawn.get(key), stops[from], stops[to]) : null) ??
+        stops.slice(from, to + 1).map((s) => [s.lat, s.lng]),
       stops: to - from,
       fare: stops[from].fare ?? null,
       minutes: Math.round(metres / RIDE_PER_MINUTE + (to - from) * 0.3),
@@ -306,7 +310,16 @@ export async function readPlanner(db) {
        start_time AS start, end_time AS end
      FROM timetables WHERE service_type = 1`,
   )
-  return buildPlanner(rows, variants, timetables)
+  const [shapes] = await db.query(
+    `SELECT co, route, bound, service_type AS serviceType, path FROM route_shapes
+     WHERE service_type = 1`,
+  )
+  return buildPlanner(
+    rows,
+    variants,
+    timetables,
+    shapes.map((s) => ({ ...s, path: JSON.parse(s.path) })),
+  )
 }
 
 // The network is read on first use and kept, since a serverless instance has no timers.

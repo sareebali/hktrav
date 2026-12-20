@@ -169,3 +169,23 @@ test('drops a change onto a bus that has finished for the night', () => {
   expect(timed(times, '2026-12-17T08:00', 's4')).toContainEqual(['X', 'Y'])
   expect(timed(times, '2026-12-17T12:00', 's4')).not.toContainEqual(['X', 'Y'])
 })
+
+test('draws a ride along the route itself when its shape is known', () => {
+  const bend = [north(1000), 114.18]
+  const shapes = [
+    {
+      co: 'KMB',
+      route: 'X',
+      bound: 'O',
+      serviceType: 1,
+      path: [at(0), bend, at(4000)].map((p) => (p.lat ? [p.lat, p.lng] : p)),
+    },
+  ]
+  const [journey] = buildPlanner(rows, variants, [], shapes).plan({
+    from: at(places.s1),
+    to: at(places.s3),
+  }).journeys
+  expect(journey.legs[0].path).toEqual([[north(0), 114.17], bend, [north(4000), 114.17]])
+  const [other] = plan('s1', 's3')
+  expect(other.legs[0].path).toEqual([0, 2000, 4000].map((m) => [north(m), 114.17]))
+})

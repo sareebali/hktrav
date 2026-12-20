@@ -19,7 +19,14 @@ export async function testPool() {
 }
 
 export async function truncateAll(pool) {
-  for (const table of ['routes', 'stops', 'route_stops', 'timetables', 'import_runs']) {
+  for (const table of [
+    'routes',
+    'stops',
+    'route_stops',
+    'timetables',
+    'import_runs',
+    'route_shapes',
+  ]) {
     await pool.query(`TRUNCATE TABLE ${table}`)
   }
 }

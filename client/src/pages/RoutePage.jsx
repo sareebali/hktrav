@@ -16,7 +16,6 @@ import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { nearestStop } from '../lib/nearestStop.js'
 import { recordVisit } from '../lib/visits.js'
 
-
 const link = (v) => `/route/${v.co}/${v.route}/${v.bound}/${v.serviceType}`
 
 function RouteView() {
@@ -69,7 +68,7 @@ function RouteView() {
   const located = stops.filter((s) => s.lat !== null)
   const here = located.find((s) => s.seq === expanded)
   const map = {
-    lines: [located.map((s) => [s.lat, s.lng])],
+    lines: [data.shape ?? located.map((s) => [s.lat, s.lng])],
     dots: located.map((s) => ({
       key: s.seq,
       lat: s.lat,
@@ -136,12 +135,7 @@ function RouteView() {
         </Sheet>
       )}
 
-      <StopTimeline
-        variant={variant}
-        stops={stops}
-        expanded={expanded}
-        onExpand={setTapped}
-      />
+      <StopTimeline variant={variant} stops={stops} expanded={expanded} onExpand={setTapped} />
     </>
   )
 }

@@ -94,3 +94,16 @@ test('returns the timetable by day type', async () => {
   })
   expect((await api.get('/api/routes/KMB/999/O/1/timetable')).status).toBe(404)
 })
+
+test('includes the drawn route when its shape is known', async () => {
+  const path = [
+    [22.3, 114.17],
+    [22.31, 114.18],
+  ]
+  await pool.query(
+    "INSERT INTO route_shapes (co, route, bound, service_type, path) VALUES ('KMB', '1A', 'O', 1, ?)",
+    [JSON.stringify(path)],
+  )
+  expect((await api.get('/api/routes/KMB/1A/O/1')).body.shape).toEqual(path)
+  expect((await api.get('/api/routes/KMB/1/O/1')).body.shape).toBeNull()
+})

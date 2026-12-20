@@ -53,3 +53,12 @@ CREATE TABLE IF NOT EXISTS import_runs (
   finished_at DATETIME,
   counts JSON
 );
+
+CREATE TABLE IF NOT EXISTS route_shapes (
+  co CHAR(3) NOT NULL,
+  route VARCHAR(8) NOT NULL,
+  bound CHAR(1) NOT NULL,
+  service_type TINYINT NOT NULL,
+  path MEDIUMTEXT NOT NULL,
+  PRIMARY KEY (co, route, bound, service_type)
+);

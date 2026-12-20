@@ -4,6 +4,7 @@ import { importCtb } from './ctb.js'
 import { importGtfs } from './gtfs.js'
 import { mapJointStops } from './joint.js'
 import { importKmb } from './kmb.js'
+import { importShapes } from './shapes.js'
 
 const GTFS_URL = 'https://static.data.gov.hk/td/pt-headway-en/gtfs.zip'
 
@@ -18,6 +19,7 @@ try {
     ['kmb', () => importKmb(pool)],
     ['gtfs', () => importGtfs(pool, GTFS_URL)],
     ['joint', () => mapJointStops(pool)],
+    ['shapes', () => importShapes(pool)],
   ]) {
     try {
       counts[name] = await run()
