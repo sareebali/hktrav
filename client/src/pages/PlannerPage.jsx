@@ -13,6 +13,7 @@ import { useApi } from '../hooks/useApi.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
+import { useWalks } from '../hooks/useWalks.js'
 import { PaneContext } from '../lib/pane.js'
 function readEnd(params, end) {
   const lat = Number(params.get(`${end}Lat`) || NaN)
@@ -83,10 +84,16 @@ export default function PlannerPage() {
   )
 
   const shown = journeys?.[selected]
+  const walkSteps = shown?.steps.filter((s) => s.type === 'walk') ?? []
+  const streets = useWalks(walkSteps)
   const stop = (s, key) => ({ key, lat: s.lat, lng: s.lng, label: s.name })
   const map = {
     lines: shown?.legs.map((leg) => leg.path) ?? [],
-    walks: shown?.steps.filter((s) => s.type === 'walk').map((s) => s.path) ?? [],
+    // A street path starts where the footpaths do, so it is joined to the exact points.
+    walks: walkSteps.map((s, i) =>
+      streets[i] ? [s.path[0], ...streets[i], s.path.at(-1)] : s.path,
+    ),
+    credit: streets.some(Boolean) ? 'landsd' : undefined,
     dots: [
       ...(shown?.legs.flatMap((l, i) => [stop(l.board, `b${i}`), stop(l.alight, `a${i}`)]) ?? []),
       ...[

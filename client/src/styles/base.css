@@ -562,6 +562,25 @@ input {
   font-size: var(--text-s);
 }
 
+.map-credit {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-2);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2) 2px 2px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
+.map-credit img {
+  border-radius: 3px;
+}
+
 .map-controls {
   position: absolute;
   top: var(--space-3);

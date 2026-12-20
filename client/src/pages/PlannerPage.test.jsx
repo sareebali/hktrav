@@ -76,6 +76,8 @@ function serve(journeys = [twoBuses, oneBus], walkOnly = null) {
   const eta = new Date(Date.now() + 5 * 60000).toISOString()
   const fetch = vi.fn(async (url) => {
     if (url.startsWith('/api/plan')) return Response.json({ walkOnly, journeys })
+    if (url.startsWith('/api/walk'))
+      return Response.json({ path: [[22.295, 114.165]], metres: 260 })
     return Response.json({
       data: [{ route: '1A', dir: 'O', service_type: 1, seq: 3, eta_seq: 1, eta }],
     })
@@ -162,6 +164,21 @@ test('selects the first journey and draws its buses and walks', async () => {
   expect(drawn.props.dots.map((d) => d.kind)).toEqual(expect.arrayContaining(['start', 'end']))
 })
 
+test('draws the walks along streets, with the Lands Department credited', async () => {
+  const fetch = serve()
+  show(ends)
+  await screen.findByText('37 min')
+  await waitFor(() => expect(drawn.props.credit).toBe('landsd'))
+  expect(drawn.props.walks[0]).toEqual([
+    [22.29, 114.16],
+    [22.295, 114.165],
+    [22.3, 114.17],
+  ])
+  const walks = fetch.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/walk'))
+  expect(walks).toHaveLength(3)
+  expect(walks[0]).toBe('/api/walk?fromLat=22.29&fromLng=114.16&toLat=22.3&toLng=114.17')
+})
+
 test('shows each step of the selected journey', async () => {
   serve()
   show(ends)
@@ -195,7 +212,7 @@ test('plans for a chosen time, without live countdowns', async () => {
   show(`${ends}&at=${at}`)
   await screen.findByText('37 min')
   expect(planCalls(fetch)[0][0]).toContain(`&at=${at}`)
-  expect(fetch.mock.calls.every(([url]) => url.startsWith('/api/plan'))).toBe(true)
+  expect(fetch.mock.calls.every(([url]) => /^\/api\/(plan|walk)/.test(url))).toBe(true)
   expect(screen.queryByText(/Next 1A/)).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Leave at…' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByLabelText('Time')).toHaveValue(hongKong(at).slice(11, 16))

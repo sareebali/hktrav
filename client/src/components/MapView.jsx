@@ -48,6 +48,7 @@ function bounds(points) {
 }
 
 export default function MapView({
+  credit,
   lines = [],
   walks = [],
   dots = [],
@@ -177,6 +178,12 @@ export default function MapView({
   return (
     <div className="map">
       <div ref={attach} className="map-canvas" />
+      {credit === 'landsd' && (
+        <div className="map-credit">
+          <img src="/credit/landsd.jpg" alt="Lands Department" width="20" height="20" />
+          Map from Lands Department
+        </div>
+      )}
       <div className="map-controls">
         <button
           type="button"

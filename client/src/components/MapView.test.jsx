@@ -220,3 +220,12 @@ test('leaves the view alone when new dots arrive around a focus', () => {
   view.rerender(<MapView dots={more} focus={[22.3, 114.1]} />)
   expect(map.calls.map(([name]) => name)).toEqual(['easeTo'])
 })
+
+test('credits the Lands Department when its walking routes are drawn', () => {
+  loaded({ dots, credit: 'landsd' })
+  expect(screen.getByRole('img', { name: 'Lands Department' })).toHaveAttribute(
+    'src',
+    '/credit/landsd.jpg',
+  )
+  expect(screen.getByText('Map from Lands Department')).toBeInTheDocument()
+})
