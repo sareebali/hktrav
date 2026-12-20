@@ -12,7 +12,7 @@ const times = {
 }
 
 const tower = {
-  name: 'TOWER ONE',
+  name: 'TIMES SQUARE TOWER ONE',
   address: '1 MATHESON STREET, WAN CHAI DISTRICT',
   lat: 22.27821,
   lng: 114.18257,
@@ -79,7 +79,7 @@ test('suggests places by name with their address, and no bus stops', async () =>
   type('times sq')
   expect(await screen.findByText('Times Square')).toBeInTheDocument()
   expect(screen.getByText('Matheson Street, Wan Chai District')).toBeInTheDocument()
-  expect(await screen.findByText('TOWER ONE')).toBeInTheDocument()
+  expect(await screen.findByText('TIMES SQUARE TOWER ONE')).toBeInTheDocument()
   expect(screen.getByText('Places from Overture Maps and OpenStreetMap')).toBeInTheDocument()
   expect(fetch.mock.calls.map(([url]) => url)).toEqual([
     '/api/search/places?q=times%20sq',
@@ -159,4 +159,45 @@ test('shows places without waiting for street addresses', async () => {
   show('to', '')
   type('times sq')
   expect(await screen.findByText('Times Square')).toBeInTheDocument()
+})
+
+const spot = (name, address, lat, lng, kind = 'place') => ({ name, address, lat, lng, kind })
+
+test('leaves out places missing a word that another place has', async () => {
+  serve(
+    {
+      places: [
+        spot(
+          'Runme Shaw Building',
+          'Sun Yat-sen Steps, Central and Western District',
+          22.2825,
+          114.1387,
+        ),
+        spot('HKUST (Shaw Auditorium)', 'Mona Shaw Plaza, Sai Kung District', 22.3338, 114.263),
+      ],
+    },
+    { places: [spot('RUNME SHAW BUILDING', '90 BONHAM ROAD', 22.2826, 114.1386, 'address')] },
+  )
+  show('to', '')
+  type('hkust shaw building')
+  expect(await screen.findByText('HKUST (Shaw Auditorium)')).toBeInTheDocument()
+  expect(screen.queryByText('Runme Shaw Building')).not.toBeInTheDocument()
+  expect(screen.queryByText('RUNME SHAW BUILDING')).not.toBeInTheDocument()
+})
+
+test('keeps every place when none has all the words, closest match first', async () => {
+  serve(
+    {
+      places: [
+        spot('Cheung Sha Wan Station', 'Sham Shui Po District', 22.3354, 114.1563),
+        spot('Mecca Halal Foods', 'Un Chau St', 22.3375, 114.1567, 'restaurant'),
+      ],
+    },
+    { places: [] },
+  )
+  show('to', '')
+  type('mecca cheung sha wan')
+  expect(await screen.findByText('Mecca Halal Foods')).toBeInTheDocument()
+  const names = screen.getAllByText(/Station|Mecca/).map((el) => el.textContent)
+  expect(names).toEqual(['Cheung Sha Wan Station', 'Mecca Halal Foods'])
 })
