@@ -107,3 +107,18 @@ test('says when places cannot be looked up', async () => {
   type('times sq')
   expect(await screen.findByText(/Couldn’t look up places/)).toBeInTheDocument()
 })
+
+test('removes one recent place, or clears them all', () => {
+  localStorage.setItem(
+    'recentPlaces:v1',
+    JSON.stringify([times, { ...times, name: 'Ocean Park', lat: 22.24 }]),
+  )
+  serve()
+  show('to', '')
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Times Square from recent' }))
+  expect(screen.queryByText('Times Square')).not.toBeInTheDocument()
+  expect(JSON.parse(localStorage.getItem('recentPlaces:v1'))).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Clear recent places' }))
+  expect(screen.queryByRole('heading', { name: 'Recent' })).not.toBeInTheDocument()
+  expect(JSON.parse(localStorage.getItem('recentPlaces:v1'))).toEqual([])
+})

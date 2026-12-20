@@ -12,5 +12,10 @@ export function useRecentSearches() {
   }
   const add = (item) => update([item, ...items.filter((i) => i.key !== item.key)].slice(0, 8))
 
-  return { items, add, clear: () => update([]) }
+  return {
+    items,
+    add,
+    remove: (key) => update(items.filter((i) => i.key !== key)),
+    clear: () => update([]),
+  }
 }

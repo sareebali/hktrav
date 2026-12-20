@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import MapPane from '../components/MapPane.jsx'
 import OperatorBadge from '../components/OperatorBadge.jsx'
+import RemoveButton from '../components/RemoveButton.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import Spinner from '../components/Spinner.jsx'
 import { useApi } from '../hooks/useApi.js'
@@ -169,12 +170,24 @@ export default function SearchPage() {
           ([heading, items]) =>
             items.length > 0 && (
               <section key={heading}>
-                <h2>{heading}</h2>
+                <div className="section-head">
+                  <h2>{heading}</h2>
+                  {heading === 'Recent' && (
+                    <button
+                      type="button"
+                      className="text-button"
+                      aria-label="Clear recent searches"
+                      onClick={recent.clear}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
                 <ul className="rows">
                   {items.map((item) => {
                     const index = results.indexOf(item)
                     return (
-                      <li key={item.key}>
+                      <li key={item.key} className={heading === 'Recent' ? 'removable' : undefined}>
                         <Link
                           id={`result-${index}`}
                           className="row-link result"
@@ -191,6 +204,12 @@ export default function SearchPage() {
                           </span>
                           {item.operator ? <OperatorBadge operator={item.operator} /> : <span />}
                         </Link>
+                        {heading === 'Recent' && (
+                          <RemoveButton
+                            label={`Remove ${[item.number, item.title].filter(Boolean).join(' ')} from recent`}
+                            onClick={() => recent.remove(item.key)}
+                          />
+                        )}
                       </li>
                     )
                   })}

@@ -213,3 +213,22 @@ test('shows stops while the place lookup is still going', async () => {
   expect(await screen.findByRole('option', { name: /PIER ROAD/ })).toBeInTheDocument()
   expect(screen.queryByText(/No routes, stops or places/)).not.toBeInTheDocument()
 })
+
+test('removes one recent search, or clears them all', () => {
+  localStorage.setItem(
+    'recent:v1',
+    JSON.stringify([
+      { key: 'a', to: '/route/KMB/1A/O/1', number: '1A', title: 'to STAR FERRY' },
+      { key: 'b', to: '/route/KMB/2/O/1', number: '2', title: 'to SO UK' },
+    ]),
+  )
+  cache([])
+  server({ routes: [], stops: [] })
+  show()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove 1A to STAR FERRY from recent' }))
+  expect(screen.queryByRole('option', { name: /STAR FERRY/ })).not.toBeInTheDocument()
+  expect(JSON.parse(localStorage.getItem('recent:v1'))).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Clear recent searches' }))
+  expect(screen.queryByRole('heading', { name: 'Recent' })).not.toBeInTheDocument()
+  expect(JSON.parse(localStorage.getItem('recent:v1'))).toEqual([])
+})

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
+import RemoveButton from '../components/RemoveButton.jsx'
 import Spinner from '../components/Spinner.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
@@ -31,9 +32,9 @@ const ICONS = {
   ),
 }
 
-function Row({ icon, title, detail, onClick }) {
+function Row({ icon, title, detail, onClick, onRemove }) {
   return (
-    <li>
+    <li className={onRemove ? 'removable' : undefined}>
       <button type="button" className="pick-row" onClick={onClick}>
         <svg viewBox="0 0 24 24" aria-hidden="true" className="pick-icon">
           {ICONS[icon]}
@@ -43,6 +44,7 @@ function Row({ icon, title, detail, onClick }) {
           {detail && <span className="row-detail">{detail}</span>}
         </span>
       </button>
+      {onRemove && <RemoveButton label={`Remove ${title} from recent`} onClick={onRemove} />}
     </li>
   )
 }
@@ -52,7 +54,11 @@ export default function PlacePickerPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const saved = useSavedPlaces()
-  const [recent] = useState(() => load(RECENT, [], Array.isArray))
+  const [recent, setRecent] = useState(() => load(RECENT, [], Array.isArray))
+  const keepRecent = (next) => {
+    save(RECENT, next)
+    setRecent(next)
+  }
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   const q = text.trim()
@@ -138,7 +144,17 @@ export default function PlacePickerPage() {
             </ul>
             {recent.length > 0 && (
               <section>
-                <h2>Recent</h2>
+                <div className="section-head">
+                  <h2>Recent</h2>
+                  <button
+                    type="button"
+                    className="text-button"
+                    aria-label="Clear recent places"
+                    onClick={() => keepRecent([])}
+                  >
+                    Clear
+                  </button>
+                </div>
                 <ul className="rows">
                   {recent.map((p) => (
                     <Row
@@ -147,6 +163,7 @@ export default function PlacePickerPage() {
                       title={p.name}
                       detail={p.address}
                       onClick={() => pick(p)}
+                      onRemove={() => keepRecent(recent.filter((r) => r !== p))}
                     />
                   ))}
                 </ul>
