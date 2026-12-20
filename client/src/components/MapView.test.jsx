@@ -229,3 +229,17 @@ test('credits the Lands Department when its walking routes are drawn', () => {
   )
   expect(screen.getByText('Map from Lands Department')).toBeInTheDocument()
 })
+
+test('folds the map credits to a button a few seconds after the map loads', () => {
+  vi.useFakeTimers()
+  const { container, map } = loaded({ dots })
+  const credit = document.createElement('details')
+  credit.className = 'maplibregl-ctrl-attrib maplibregl-compact maplibregl-compact-show'
+  container.querySelector('.map-canvas').append(credit)
+  act(() => map.emit('load'))
+  act(() => vi.advanceTimersByTime(4000))
+  expect(credit).toHaveClass('maplibregl-compact-show')
+  act(() => vi.advanceTimersByTime(1000))
+  expect(credit).not.toHaveClass('maplibregl-compact-show')
+  vi.useRealTimers()
+})

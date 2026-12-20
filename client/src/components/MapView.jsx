@@ -13,6 +13,7 @@ import { fitPoints, layers, styleUrl, toFeatures } from '../lib/mapLayers.js'
 
 const HONG_KONG = [114.1694, 22.3193]
 const TAP = 44
+const CREDIT_SHOWN = 5000
 const ENGLISH = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']]
 // Bundlers move the library away from the worker file it expects beside it.
 setWorkerUrl(workerUrl)
@@ -88,6 +89,15 @@ export default function MapView({
     map.touchZoomRotate?.disableRotation()
     mapRef.current = map
 
+    // MapLibre only folds the credits once the map is dragged; OpenStreetMap asks that they are
+    // seen when the map first appears, so they stay open a few seconds before folding to a button.
+    let fold
+    map.on('load', () => {
+      fold = setTimeout(() => {
+        box.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
+      }, CREDIT_SHOWN)
+    })
+
     // A new style wipes what was drawn, so everything is added again after each one.
     map.on('style.load', () => {
       for (const layer of map.getStyle().layers) {
@@ -130,6 +140,7 @@ export default function MapView({
     const resize = typeof ResizeObserver === 'function' && new ResizeObserver(() => map.resize())
     if (resize) resize.observe(box)
     return () => {
+      clearTimeout(fold)
       if (resize) resize.disconnect()
       map.remove()
       mapRef.current = null
