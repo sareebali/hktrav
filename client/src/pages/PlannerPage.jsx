@@ -13,8 +13,6 @@ import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
 import { PaneContext } from '../lib/pane.js'
-const LABELS = ['Home', 'Work']
-
 function readEnd(params, end) {
   const lat = Number(params.get(`${end}Lat`) || NaN)
   const lng = Number(params.get(`${end}Lng`) || NaN)
@@ -89,7 +87,7 @@ export default function PlannerPage() {
       ),
     ],
   }
-  const canSave = to && !saved.places.some((p) => p.lat === to.lat && p.lng === to.lng)
+  const savedTo = to && saved.places.find((p) => p.lat === to.lat && p.lng === to.lng)
 
   return (
     <>
@@ -119,18 +117,21 @@ export default function PlannerPage() {
           ))}
         </div>
       )}
-      {canSave && (
+      {to && (
         <div className="places">
-          {LABELS.map((label) => (
-            <button
-              key={label}
-              type="button"
-              className="button"
-              onClick={() => saved.save({ label, name: to.name, lat: to.lat, lng: to.lng })}
-            >
-              Save as {label}
-            </button>
-          ))}
+          <button
+            type="button"
+            className="button"
+            aria-pressed={Boolean(savedTo)}
+            aria-label={`${savedTo ? 'Saved' : 'Save'} ${to.name}`}
+            onClick={() =>
+              savedTo
+                ? saved.remove(savedTo.label)
+                : saved.save({ label: to.name, name: to.name, lat: to.lat, lng: to.lng })
+            }
+          >
+            {savedTo ? 'Saved' : 'Save'}
+          </button>
         </div>
       )}
       {!pane && to && (

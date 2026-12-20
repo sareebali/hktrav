@@ -207,11 +207,16 @@ test('swaps the two ends', () => {
   )
 })
 
-test('saves the destination as home', () => {
+test('saves the destination under its name, and unsaves it', () => {
   serve()
   show(ends)
-  fireEvent.click(screen.getByRole('button', { name: 'Save as Home' }))
+  expect(screen.queryByRole('button', { name: /Save as/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Save PIER' }))
   expect(JSON.parse(localStorage.getItem('places:v1'))).toEqual([
-    { label: 'Home', name: 'PIER', lat: 22.31, lng: 114.18 },
+    { label: 'PIER', name: 'PIER', lat: 22.31, lng: 114.18 },
   ])
+  const saved = screen.getByRole('button', { name: 'Saved PIER' })
+  expect(saved).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(saved)
+  expect(JSON.parse(localStorage.getItem('places:v1'))).toEqual([])
 })

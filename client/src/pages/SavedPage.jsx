@@ -93,7 +93,7 @@ export default function SavedPage() {
               return (
                 <li key={label} className="place">
                   <span className="row-title">{label}</span>
-                  <span className="row-detail">{place.name}</span>
+                  {place.name !== label && <span className="row-detail">{place.name}</span>}
                   <div className="route-actions">
                     <Link
                       className="button"
