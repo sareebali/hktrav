@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { targetKey, variantKey } from '../api/eta.js'
+import { formatEta, targetKey, variantKey } from '../api/eta.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { dropRepeats } from '../lib/nearby.js'
 import { Countdown } from './Countdown.jsx'
@@ -34,8 +34,12 @@ export default function StopSheet({ stop, onClose }) {
           return (
             <li key={`${variantKey(card)}|${card.seq}`}>
               <span className="strip-bus">{card.route}</span>
-              <span className="row-detail">to {card.destination}</span>
-              {eta ? <Countdown eta={eta} small /> : <span />}
+              <span className="stop-sheet-place">
+                <span className="row-detail">to {card.destination}</span>
+                {/* A note like "only operates on school days" is too long for the time column. */}
+                {eta && !eta.eta && <span className="row-detail">{formatEta(eta).label}</span>}
+              </span>
+              {eta?.eta ? <Countdown eta={eta} small /> : <span />}
             </li>
           )
         })}

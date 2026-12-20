@@ -134,3 +134,18 @@ test('lists the soonest buses first, and routes with no bus last', async () => {
   const order = screen.getAllByText(/^to END/).map((el) => el.textContent)
   expect(order).toEqual(['to END SOON', 'to END IDLE'])
 })
+
+test('a note in place of a time sits under the destination', async () => {
+  const note = 'This route only operates on school days'
+  fetch.mockImplementation(async (url) => {
+    if (url.startsWith('/api/stops/nearby')) return Response.json([stop('S1', 'NATHAN ROAD')])
+    return Response.json({
+      data: [{ route: '1A', dir: 'O', service_type: 1, seq: 3, eta_seq: 1, eta: '', rmk_en: note }],
+    })
+  })
+  show()
+  await ready()
+  act(() => drawn.props.onDotClick('KMB|S1'))
+  const remark = await screen.findByText(note)
+  expect(remark.closest('.stop-sheet-place')).toHaveTextContent('to STAR FERRY')
+})
