@@ -985,6 +985,21 @@ section > h2 {
 .step-link:hover .row-title {
   text-decoration: underline;
 }
+.leave-time {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+.leave-pick {
+  display: flex;
+  gap: var(--space-2);
+}
+.leave-pick .button {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+}
 .planner-map .map {
   height: 38vh;
   min-height: 220px;

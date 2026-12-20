@@ -186,6 +186,42 @@ test('tapping another journey selects it and redraws', async () => {
   expect(screen.getByText('Walk to PIER')).toBeInTheDocument()
 })
 
+// Hong Kong keeps UTC+8 all year.
+const hongKong = (ms) => new Date(ms + 8 * 3600 * 1000).toISOString()
+
+test('plans for a chosen time, without live countdowns', async () => {
+  const at = Date.now() + 2 * 3600 * 1000
+  const fetch = serve()
+  show(`${ends}&at=${at}`)
+  await screen.findByText('37 min')
+  expect(planCalls(fetch)[0][0]).toContain(`&at=${at}`)
+  expect(fetch.mock.calls.every(([url]) => url.startsWith('/api/plan'))).toBe(true)
+  expect(screen.queryByText(/Next 1A/)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Leave at…' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByLabelText('Time')).toHaveValue(hongKong(at).slice(11, 16))
+})
+
+test('picks a time to leave, and goes back to now', () => {
+  serve()
+  show(ends)
+  expect(screen.getByRole('button', { name: 'Leave now' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(screen.getByRole('button', { name: 'Leave at…' }))
+  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '18:30' } })
+  const day = screen.getByLabelText('Day')
+  fireEvent.change(day, { target: { value: day.options[1].value } })
+  const at = Number(
+    new URLSearchParams(screen.getByRole('status', { name: '' }).textContent).get('at'),
+  )
+  expect(hongKong(at).slice(11, 16)).toBe('18:30')
+  expect(hongKong(at).slice(0, 10)).toBe(day.options[1].value)
+  expect(day.options[0]).toHaveTextContent('Today')
+  expect(day.options).toHaveLength(7)
+  fireEvent.click(screen.getByRole('button', { name: 'Swap from and to' }))
+  expect(screen.getByRole('status', { name: '' })).toHaveTextContent(`at=${at}`)
+  fireEvent.click(screen.getByRole('button', { name: 'Leave now' }))
+  expect(screen.getByRole('status', { name: '' })).not.toHaveTextContent(/[?&]at=/)
+})
+
 test('says to walk when the two ends are close', async () => {
   serve([], { metres: 250, minutes: 4 })
   show(ends)

@@ -26,3 +26,28 @@ test('ignores the old sort option and says when walking is enough', async () => 
 test.each([{ toLng: '' }, { toLat: 'x' }])('rejects %o', async (bad) => {
   expect((await api.get('/api/plan').query({ ...good, ...bad })).status).toBe(400)
 })
+
+test('plans for a chosen time within the next week', async () => {
+  let asked
+  const fake = request(
+    createApp({
+      db: pool,
+      planner: async () => ({
+        plan: (options) => {
+          asked = options
+          return { walkOnly: null, journeys: [] }
+        },
+      }),
+    }),
+  )
+  const at = Date.now() + 3 * 3600 * 1000
+  expect((await fake.get('/api/plan').query({ ...good, at })).status).toBe(200)
+  expect(asked.now).toBe(at)
+  await fake.get('/api/plan').query(good)
+  expect(Math.abs(asked.now - Date.now())).toBeLessThan(5000)
+  const day = 86400 * 1000
+  expect((await fake.get('/api/plan').query({ ...good, at: Date.now() - day })).status).toBe(200)
+  for (const bad of ['soon', Date.now() + 9 * day, Date.now() - 9 * day]) {
+    expect((await fake.get('/api/plan').query({ ...good, at: bad })).status).toBe(400)
+  }
+})

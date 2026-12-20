@@ -5,6 +5,7 @@ import { Countdown } from '../components/Countdown.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import JourneyCard from '../components/JourneyCard.jsx'
+import LeaveTime from '../components/LeaveTime.jsx'
 import MapPane, { LazyMap } from '../components/MapPane.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import StaleNotice from '../components/StaleNotice.jsx'
@@ -37,10 +38,11 @@ export default function PlannerPage() {
   const saved = useSavedPlaces()
   const pane = useContext(PaneContext)
 
+  const at = Number(params.get('at')) || null
   const round = (n) => Number(n.toFixed(4))
   const path =
     from && to
-      ? `/api/plan?fromLat=${round(from.lat)}&fromLng=${round(from.lng)}&toLat=${round(to.lat)}&toLng=${round(to.lng)}`
+      ? `/api/plan?fromLat=${round(from.lat)}&fromLng=${round(from.lng)}&toLat=${round(to.lat)}&toLng=${round(to.lng)}${at ? `&at=${at}` : ''}`
       : null
   const plan = useApi(path)
   const journeys = plan.data?.journeys
@@ -48,7 +50,8 @@ export default function PlannerPage() {
   // A new trip starts again from its fastest journey.
   const [chosen, setChosen] = useState({ path: null, index: 0 })
   const selected = chosen.path === path ? chosen.index : 0
-  const live = useLiveEtas((journeys ?? []).map(firstBus))
+  // Live times only say when buses come now, not at a chosen time.
+  const live = useLiveEtas(at ? [] : (journeys ?? []).map(firstBus))
 
   const setEnds = (start, end) => {
     const next = new URLSearchParams()
@@ -61,6 +64,13 @@ export default function PlannerPage() {
       next.set(`${key}Lng`, point.lng)
       next.set(`${key}Name`, point.name)
     }
+    if (at) next.set('at', at)
+    setParams(next, { replace: true })
+  }
+  const setAt = (time) => {
+    const next = new URLSearchParams(params)
+    if (time) next.set('at', time)
+    else next.delete('at')
     setParams(next, { replace: true })
   }
 
@@ -108,6 +118,7 @@ export default function PlannerPage() {
           Swap
         </button>
       </div>
+      <LeaveTime at={at} onChange={setAt} />
       {saved.places.length > 0 && (
         <div className="places" role="group" aria-label="Saved places">
           {saved.places.map((p) => (
@@ -151,8 +162,9 @@ export default function PlannerPage() {
           )}
           {journeys && !journeys.length && !walkOnly && (
             <EmptyState>
-              No buses running now make this trip within walking distance. Try again later, or a
-              nearby landmark.
+              {at
+                ? 'No buses that run at that time make this trip within walking distance. Try another time, or a nearby landmark.'
+                : 'No buses running now make this trip within walking distance. Try again later, or a nearby landmark.'}
             </EmptyState>
           )}
           <StaleNotice live={live} />
