@@ -102,6 +102,17 @@ const ours = [
   ['c', 'Tim Ho Wan', 'timhowan', 'restaurant', 'Central', 22.285, 114.158, 0.95],
   ['d', 'Mecca', 'mecca', 'restaurant', '', 22.3311, 114.1598, 0.6],
   ['e', 'Happy Time Cafe', 'happytimecafe', 'cafe', 'Mong Kok', 22.32, 114.17, 0.99],
+  // Overture sometimes pins a place in Central when it could not place it.
+  [
+    'f',
+    'HKUST, Shaw Auditorium',
+    'hkustshawauditorium',
+    'venue',
+    'Clear Water Bay',
+    22.2827,
+    114.1581,
+    0.76,
+  ],
 ]
 beforeAll(async () => {
   await pool.query('TRUNCATE TABLE places')
@@ -170,6 +181,28 @@ test('asks again with the words joined when little is found', async () => {
   )
   const { body } = await places('big store')
   expect(names(body)).toContain('Times Square')
+})
+
+const landmark = (name, lat, lng) => ({
+  type: 'Feature',
+  properties: { name, osm_value: 'attraction', city: 'Hong Kong', district: 'Sai Kung District' },
+  geometry: { type: 'Point', coordinates: [lng, lat] },
+})
+
+test('trusts OpenStreetMap over a lone place of ours with the same name far away', async () => {
+  lookup.mockImplementation(
+    answer({ landmarks: { features: [landmark('HKUST (Shaw Auditorium)', 22.3338, 114.263)] } }),
+  )
+  const { body } = await places('hkust shaw')
+  expect(body.places.map((p) => [p.name, p.lat])).toEqual([['HKUST (Shaw Auditorium)', 22.3338]])
+})
+
+test('keeps every branch of a chain that OpenStreetMap has elsewhere', async () => {
+  lookup.mockImplementation(
+    answer({ landmarks: { features: [landmark('Tim Ho Wan', 22.3, 114.17)] } }),
+  )
+  const { body } = await places('tim ho wan')
+  expect(body.places.map((p) => p.lat).sort()).toEqual([22.285, 22.3, 22.33])
 })
 
 test('looks for landmarks near the rider first', async () => {

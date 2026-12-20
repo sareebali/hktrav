@@ -5,6 +5,7 @@ const MAX = 500
 const LIMIT = 8
 const OURS = 6
 const SAME_PLACE = 80
+const ELSEWHERE = 1000
 const HONG_KONG = '113.82,22.15,114.44,22.57'
 // Stops and station exits are not where people say they are going, unless nothing else is.
 const SKIP = new Set(['bus_stop', 'subway_entrance', 'platform', 'stop_position'])
@@ -48,7 +49,9 @@ async function ourPlaces(db, text, near) {
   const word = like(text.toLowerCase().trim())
   const closest = near ? 'POW(lat - ?, 2) + POW((lng - ?) * 0.92, 2)' : '-confidence'
   const [rows] = await db.query(
-    `SELECT name, kind, address, lat, lng FROM places WHERE squashed LIKE ?
+    `SELECT name, kind, address, lat, lng,
+       (SELECT COUNT(*) FROM places same WHERE same.squashed = places.squashed) AS copies
+     FROM places WHERE squashed LIKE ?
      ORDER BY squashed LIKE ? DESC, (LOWER(name) LIKE ? OR LOWER(name) LIKE ?) DESC, ${closest}
      LIMIT ${OURS}`,
     [
@@ -65,7 +68,24 @@ async function ourPlaces(db, text, near) {
     lat: Number(r.lat),
     lng: Number(r.lng),
     kind: r.kind,
+    copies: r.copies,
   }))
+}
+
+const words = (name) =>
+  name
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .sort()
+    .join(' ')
+
+// Overture pins some places it could not locate in Central. When OpenStreetMap has the same
+// name somewhere else and ours is not one branch of a chain, OpenStreetMap's is believed.
+function misplaced(place, osm) {
+  if (place.copies !== 1) return false
+  const same = osm.filter((l) => words(l.name) === words(place.name))
+  return same.length > 0 && same.every((l) => metres(l, place) > ELSEWHERE)
 }
 
 // Photon searches OpenStreetMap; it is run by Komoot.
@@ -118,7 +138,10 @@ export async function findPlaces(db, text, near) {
   for (const result of [own, outside]) {
     if (result.status === 'rejected') console.error(result.reason)
   }
-  const places = merge([...(own.value ?? []), ...(outside.value ?? [])])
+  const osm = outside.value ?? []
+  const kept = (own.value ?? []).filter((place) => !misplaced(place, osm))
+  for (const place of kept) delete place.copies
+  const places = merge([...kept, ...osm])
   if (!places.length && [own, outside].some((r) => r.status === 'rejected')) {
     throw new Error('place lookup failed')
   }
