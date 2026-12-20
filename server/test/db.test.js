@@ -21,3 +21,11 @@ test('migrate creates every table and can run twice', async () => {
     'timetables',
   ])
 })
+
+test('migrate adds indexes to tables made before them', async () => {
+  await pool.query('DROP INDEX places_squashed ON places').catch(() => {})
+  await migrate(pool)
+  await migrate(pool)
+  const [rows] = await pool.query("SHOW INDEX FROM places WHERE Key_name = 'places_squashed'")
+  expect(rows).toHaveLength(1)
+})

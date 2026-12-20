@@ -5,7 +5,10 @@ import { createPool } from './pool.js'
 export async function migrate(pool) {
   const sql = await readFile(new URL('./schema.sql', import.meta.url), 'utf8')
   for (const statement of sql.split(';').filter((s) => s.trim())) {
-    await pool.query(statement)
+    // MySQL has no CREATE INDEX IF NOT EXISTS, so an index already made is passed over.
+    await pool.query(statement).catch((err) => {
+      if (err.code !== 'ER_DUP_KEYNAME') throw err
+    })
   }
 }
 

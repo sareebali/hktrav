@@ -74,6 +74,8 @@ CREATE TABLE IF NOT EXISTS places (
   confidence FLOAT
 );
 
+CREATE INDEX places_squashed ON places (squashed);
+
 CREATE TABLE IF NOT EXISTS place_sources (
   source VARCHAR(20) NOT NULL PRIMARY KEY,
   version VARCHAR(40) NOT NULL
