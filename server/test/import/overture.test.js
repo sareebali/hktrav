@@ -94,3 +94,30 @@ test('keeps the old places when a release comes back empty', async () => {
 test('refuses a release name that is not one', async () => {
   await expect(importOverture(pool, { release: "x'; DROP" })).rejects.toThrow('release')
 })
+
+test('drops places on a default spot unless their address is a real one', async () => {
+  const spot = { lat: 22.2826, lng: 114.158, kind: 'restaurant', confidence: 0.8 }
+  const there = (id, name, street, locality = null) => ({ id, name, street, locality, ...spot })
+  const crowd = Array.from({ length: 8 }, (_, i) => there(`x${i}`, `Place ${i}`, 'Hong Kong'))
+  const read = async () => [
+    ...crowd,
+    {
+      ...there('lost', 'HKUST Shaw Auditorium', null, 'Clear Water Bay'),
+      lat: 22.28268,
+      lng: 114.15812,
+    },
+    there('street', 'Wing Shop', 'Des Voeux Rd Central'),
+    there('number', 'Number Shop', 'Shop 12, Hong Kong'),
+    { ...rows[1], id: 'alone' },
+  ]
+  await importOverture(pool, { release: '2026-12-16.0', read })
+  expect((await stored()).map((p) => p.id)).toEqual(['alone', 'number', 'street'])
+})
+
+test('reads a release again when the rules for keeping places have changed', async () => {
+  await pool.query(
+    "INSERT INTO place_sources (source, version) VALUES ('overture', '2026-12-16.0')",
+  )
+  const result = await importOverture(pool, { release: '2026-12-16.0', read: async () => rows })
+  expect(result).toEqual({ release: '2026-12-16.0', places: 2 })
+})
