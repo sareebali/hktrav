@@ -196,8 +196,6 @@ export default {
   'picker.failed': '无法搜索地点。请检查网络连接后再试。',
   'picker.none': '找不到与“{q}”相符的地点。请试试输入建筑物、街道或地标。',
 
-  'kind.address': '地址',
-
   'notices.title': '交通消息',
   'notices.unread': '交通消息（有未读）',
   'notices.loadFailed': '无法加载交通消息。',

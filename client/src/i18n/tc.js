@@ -196,8 +196,6 @@ export default {
   'picker.failed': '無法搜尋地點。請檢查網絡連線後再試。',
   'picker.none': '找不到與「{q}」相符的地點。請試試輸入建築物、街道或地標。',
 
-  'kind.address': '地址',
-
   'notices.title': '交通消息',
   'notices.unread': '交通消息（有未讀）',
   'notices.loadFailed': '無法載入交通消息。',

@@ -197,8 +197,6 @@ export default {
   'picker.failed': 'Couldn’t look up places. Check your connection and try again.',
   'picker.none': 'No places match “{q}”. Try a building, street or landmark.',
 
-  'kind.address': 'Address',
-
   'notices.title': 'Traffic notices',
   'notices.unread': 'Traffic notices, unread',
   'notices.loadFailed': 'Couldn’t load traffic notices.',
