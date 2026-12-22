@@ -75,6 +75,9 @@ CREATE TABLE IF NOT EXISTS places (
   squashed VARCHAR(200) NOT NULL,
   kind VARCHAR(80),
   address VARCHAR(300),
+  name_zh VARCHAR(200),
+  squashed_zh VARCHAR(200),
+  address_zh VARCHAR(300),
   lat DECIMAL(9,6) NOT NULL,
   lng DECIMAL(9,6) NOT NULL,
   confidence FLOAT
@@ -98,3 +101,9 @@ ALTER TABLE routes ADD COLUMN dest_sc VARCHAR(120);
 ALTER TABLE stops ADD COLUMN name_tc VARCHAR(160);
 
 ALTER TABLE stops ADD COLUMN name_sc VARCHAR(160);
+
+ALTER TABLE places ADD COLUMN name_zh VARCHAR(200);
+
+ALTER TABLE places ADD COLUMN squashed_zh VARCHAR(200);
+
+ALTER TABLE places ADD COLUMN address_zh VARCHAR(300);

@@ -20,6 +20,18 @@ const YOU = '#1a73e8'
 export const styleUrl = (theme) =>
   `https://tiles.openfreemap.org/styles/${theme === 'dark' ? 'dark' : 'positron'}`
 
+// Map labels in the language chosen; a place with no name in it keeps its own name.
+const LABEL_NAMES = {
+  en: ['name:en', 'name:latin'],
+  tc: ['name:zh-Hant', 'name:zh'],
+  sc: ['name:zh-Hans', 'name:zh'],
+}
+export const labelField = (lang) => [
+  'coalesce',
+  ...LABEL_NAMES[lang].map((name) => ['get', name]),
+  ['get', 'name'],
+]
+
 const flip = (points) => points.map(([lat, lng]) => [Number(lng), Number(lat)])
 
 const collection = (features) => ({ type: 'FeatureCollection', features })

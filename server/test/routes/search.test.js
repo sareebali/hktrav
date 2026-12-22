@@ -269,3 +269,59 @@ test('finds stops and routes by their Chinese names and answers in the language 
   const english = await api.get('/api/search').query({ q: 'star ferry', lang: 'tc' })
   expect(english.body.stops.map((s) => s.name)).toContain('尖沙咀碼頭巴士總站')
 })
+
+const inChinese = (q, lang = 'tc') => api.get('/api/search/places').query({ q, lang })
+
+test('finds places by their Chinese names, with Chinese-only businesses and addresses', async () => {
+  await pool.query(
+    `INSERT INTO places (id, name, squashed, kind, address, name_zh, squashed_zh, address_zh, lat, lng, confidence)
+     VALUES ('zh1', 'Tao Heung', 'taoheung', 'restaurant', 'Nathan Rd', '稻香 Tao Heung', '稻香taoheung', '彌敦道 尖沙咀', 22.3, 114.17, 0.9),
+            ('zh2', '', '', 'restaurant', '', '謝瑞麟', '謝瑞麟', '尖沙咀', 22.2981, 114.1722, 0.9)`,
+  )
+  const chinese = await inChinese('謝瑞麟')
+  expect(chinese.body.places).toEqual([
+    { name: '謝瑞麟', address: '尖沙咀', lat: 22.2981, lng: 114.1722, kind: 'restaurant' },
+  ])
+  const both = await inChinese('稻香')
+  expect(both.body.places[0]).toMatchObject({ name: '稻香 Tao Heung', address: '彌敦道 尖沙咀' })
+  // English letters still find it, shown with its Chinese name; English mode shows English only.
+  expect(names((await inChinese('tao heung')).body)).toEqual(['稻香 Tao Heung'])
+  expect(names((await places('tao heung')).body)).toEqual(['Tao Heung'])
+  expect((await places('謝瑞麟')).body.places).toEqual([])
+})
+
+test('asks OpenStreetMap in Chinese and shows the Chinese half of its bilingual names', async () => {
+  lookup.mockImplementation(
+    answer({
+      landmarks: {
+        features: [
+          {
+            geometry: { coordinates: [114.1687, 22.2937] },
+            properties: {
+              name: '尖沙咀鐘樓 Tsim Sha Tsui Clock Tower',
+              street: '梳士巴利道 Salisbury Road',
+              district: '油尖旺區 Yau Tsim Mong District',
+              state: 'Hong Kong',
+              osm_value: 'tower',
+            },
+          },
+        ],
+      },
+    }),
+  )
+  const { body } = await inChinese('鐘樓')
+  expect(lookup.mock.calls[0][0]).not.toContain('lang=en')
+  expect(body.places[0]).toMatchObject({
+    name: '尖沙咀鐘樓',
+    address: '梳士巴利道 油尖旺區',
+    kind: 'tower',
+  })
+  await places('clock tower')
+  expect(lookup.mock.calls.at(-1)[0]).toContain('lang=en')
+})
+
+test('gives government addresses in Chinese', async () => {
+  lookup.mockImplementation(answer({ addresses: als }))
+  const { body } = await api.get('/api/search/addresses').query({ q: 'ocean', lang: 'tc' })
+  expect(body.places[0]).toMatchObject({ name: '海洋公園', address: '黃竹坑道180號 南區' })
+})

@@ -62,3 +62,19 @@ test('turns character codes back into characters', async () => {
     time: '2026-12-16T00:05:00+08:00',
   })
 })
+
+test('reads the feed of the language asked for, keeping each language apart', async () => {
+  const english = await api.get('/api/notices')
+  expect(english.body[0].body).toMatch(/^[\x00-\x7f]+$/)
+  const tc = await api.get('/api/notices').query({ lang: 'tc' })
+  expect(feed.mock.calls.map(([url]) => url)).toEqual([
+    'https://resource.data.one.gov.hk/td/en/specialtrafficnews.xml',
+    'https://resource.data.one.gov.hk/td/tc/specialtrafficnews.xml',
+  ])
+  expect(tc.body[0].body).toMatch(/[一-鿿]/)
+  const sc = await api.get('/api/notices').query({ lang: 'sc' })
+  expect(feed.mock.calls[2][0]).toContain('/td/sc/')
+  expect(sc.body).toHaveLength(3)
+  await api.get('/api/notices').query({ lang: 'tc' })
+  expect(feed).toHaveBeenCalledTimes(3)
+})

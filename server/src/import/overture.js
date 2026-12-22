@@ -1,6 +1,6 @@
 import { DuckDBInstance } from '@duckdb/node-api'
 import { transaction } from '../db/write.js'
-import { english, tidyAddress } from '../lib/english.js'
+import { CJK, english, tidyAddress } from '../lib/english.js'
 import { fetchJson } from './http.js'
 
 // Overture Maps' open places data, drawn from Meta, Microsoft and others, released monthly.
@@ -13,7 +13,7 @@ const DEFAULT_SPOT = 10
 // Places a few metres off one of those spots were pinned the same way.
 const SPOT_SIZE = 0.0003
 // Raised whenever the rules above change, so a release already stored is read again.
-const RULES = 3
+const RULES = 4
 const LOCATED =
   /\d|\b(rd|road|st|street|ave|avenue|lane|drive|path|plaza|centre|center|building|house|tower|mansion|estate|court)\b/i
 
@@ -30,8 +30,7 @@ async function readPlaces(release) {
         hive_partitioning = 1)
       WHERE bbox.xmin BETWEEN 113.82 AND 114.44 AND bbox.ymin BETWEEN 22.15 AND 22.57
         AND addresses[1].country = 'HK' AND confidence >= ${CONFIDENCE}
-        AND coalesce(operating_status, 'open') = 'open'
-        AND regexp_matches(names.primary, '[A-Za-z]')`)
+        AND coalesce(operating_status, 'open') = 'open' AND names.primary IS NOT NULL`)
     return result.getRowObjectsJS()
   } finally {
     conn.closeSync()
@@ -41,6 +40,11 @@ async function readPlaces(release) {
 // Numbers alone, once the Chinese street name is gone, would only mislead.
 function address({ street, locality }) {
   return [tidyAddress(street), tidyAddress(locality)].find((a) => /[A-Za-z]/.test(a)) ?? ''
+}
+
+function chineseAddress({ street, locality }) {
+  const parts = [street, locality].filter((part) => part && CJK.test(part))
+  return parts.length ? parts.join(' ').slice(0, 300) : null
 }
 
 export async function importOverture(pool, { release, read = readPlaces } = {}) {
@@ -56,6 +60,8 @@ export async function importOverture(pool, { release, read = readPlaces } = {}) 
         .replace(/\(\s*\)|\[\s*\]/g, '')
         .trim()
         .slice(0, 200)
+      // Chinese names are kept as they are written, for people searching in Chinese.
+      const zh = CJK.test(p.name) ? p.name.replace(/\s+/g, ' ').trim().slice(0, 200) : null
       return [
         p.id,
         name,
@@ -65,9 +71,14 @@ export async function importOverture(pool, { release, read = readPlaces } = {}) 
         p.lat,
         p.lng,
         p.confidence,
+        zh,
+        zh && zh.toLowerCase().replace(/[^a-z0-9⺀-鿿豈-﫿]/g, ''),
+        chineseAddress(p),
       ]
     })
-    .filter(([, name, squashed]) => name && squashed)
+    .filter(
+      ([, name, squashed, , , , , , zh, squashedZh]) => (name && squashed) || (zh && squashedZh),
+    )
   const crowds = [...Map.groupBy(places, (p) => `${p[5]},${p[6]}`).values()]
   const spots = crowds.filter((c) => c.length >= DEFAULT_SPOT).map(([p]) => p)
   const onSpot = ([, , , , , lat, lng]) =>
@@ -79,7 +90,7 @@ export async function importOverture(pool, { release, read = readPlaces } = {}) 
     await conn.query('DELETE FROM places')
     for (let i = 0; i < kept.length; i += 1000) {
       await conn.query(
-        'INSERT INTO places (id, name, squashed, kind, address, lat, lng, confidence) VALUES ?',
+        'INSERT INTO places (id, name, squashed, kind, address, lat, lng, confidence, name_zh, squashed_zh, address_zh) VALUES ?',
         [kept.slice(i, i + 1000)],
       )
     }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { fitPoints, layers, styleUrl, toFeatures } from './mapLayers.js'
+import { fitPoints, labelField, layers, styleUrl, toFeatures } from './mapLayers.js'
 
 test('turns lat,lng pairs into GeoJSON lng,lat order', () => {
   const { lines, walks } = toFeatures({ lines: [[[22.3, 114.1]]], walks: [[[22.4, 114.2]]] })
@@ -45,4 +45,16 @@ test('fits to the lines when there are any, otherwise to the dots', () => {
     [8, 7],
   ])
   expect(fitPoints({ dots })).toEqual([[2, 1]])
+})
+
+test('labels the map in the language chosen, falling back to the local name', () => {
+  expect(labelField('en')).toEqual([
+    'coalesce',
+    ['get', 'name:en'],
+    ['get', 'name:latin'],
+    ['get', 'name'],
+  ])
+  expect(labelField('tc')[1]).toEqual(['get', 'name:zh-Hant'])
+  expect(labelField('sc')[1]).toEqual(['get', 'name:zh-Hans'])
+  expect(labelField('sc').at(-1)).toEqual(['get', 'name'])
 })

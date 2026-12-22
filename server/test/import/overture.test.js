@@ -121,3 +121,32 @@ test('reads a release again when the rules for keeping places have changed', asy
   const result = await importOverture(pool, { release: '2026-12-16.0', read: async () => rows })
   expect(result).toEqual({ release: '2026-12-16.0', places: 2 })
 })
+
+test('keeps Chinese names and addresses as written, including places with no English name', async () => {
+  const chinese = [
+    { ...rows[0], id: 'z1', name: '稻香', street: '彌敦道100號', locality: '尖沙咀' },
+    { ...rows[0], id: 'z2', name: 'Carpenter Tan 譚木匠', street: 'Nathan Rd', locality: '尖沙咀' },
+  ]
+  await importOverture(pool, { release: '2026-12-16.0', read: async () => chinese })
+  const [saved] = await pool.query(
+    'SELECT id, name, squashed, name_zh, squashed_zh, address_zh FROM places ORDER BY id',
+  )
+  expect(saved).toEqual([
+    {
+      id: 'z1',
+      name: '',
+      squashed: '',
+      name_zh: '稻香',
+      squashed_zh: '稻香',
+      address_zh: '彌敦道100號 尖沙咀',
+    },
+    {
+      id: 'z2',
+      name: 'Carpenter Tan',
+      squashed: 'carpentertan',
+      name_zh: 'Carpenter Tan 譚木匠',
+      squashed_zh: 'carpentertan譚木匠',
+      address_zh: '尖沙咀',
+    },
+  ])
+})

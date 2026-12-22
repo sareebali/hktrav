@@ -1,4 +1,7 @@
-// The app is English only, so Chinese characters are taken out of names from outside sources.
+// Chinese characters and full-width forms, which the English wording leaves out.
+export const CJK = /[⺀-鿿豈-﫿＀-￯]/
+
+// Names from outside sources, with the Chinese taken out for the English interface.
 export const english = (text) =>
   text
     ?.replace(/[⺀-鿿豈-﫿＀-￯]+/g, '')

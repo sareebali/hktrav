@@ -1,4 +1,4 @@
-import { english } from './english.js'
+import { CJK, english } from './english.js'
 
 const TTL = 24 * 3600 * 1000
 const MAX = 500
@@ -43,18 +43,25 @@ function merge(found) {
 
 // Overture's places, imported into our own table. Spaces and punctuation are ignored, so
 // "chung king mansion" finds Chungking Mansions.
-async function ourPlaces(db, text, near) {
-  const squashed = text.toLowerCase().replace(/[^a-z0-9]/g, '')
+async function ourPlaces(db, text, near, lang) {
+  const chinese = lang !== 'en'
+  const squashed = text.toLowerCase().replace(chinese ? /[^a-z0-9⺀-鿿豈-﫿]/g : /[^a-z0-9]/g, '')
   if (!squashed) return []
   const word = like(text.toLowerCase().trim())
   const closest = near ? 'POW(lat - ?, 2) + POW((lng - ?) * 0.92, 2)' : '-confidence'
+  // Someone reading Chinese may still type an English name, so both are looked at.
+  const match = chinese ? '(squashed_zh LIKE ? OR squashed LIKE ?)' : 'squashed LIKE ?'
   const [rows] = await db.query(
-    `SELECT name, kind, address, lat, lng,
-       (SELECT COUNT(*) FROM places same WHERE same.squashed = places.squashed) AS copies
-     FROM places WHERE squashed LIKE ?
-     ORDER BY squashed LIKE ? DESC, (LOWER(name) LIKE ? OR LOWER(name) LIKE ?) DESC, ${closest}
+    `SELECT name, name_zh, kind, address, address_zh, lat, lng,
+       (SELECT COUNT(*) FROM places same
+         WHERE same.squashed <> '' AND same.squashed = places.squashed) AS copies
+     FROM places WHERE ${match}
+     ORDER BY ${chinese ? 'squashed_zh' : 'squashed'} LIKE ? DESC,
+       (LOWER(${chinese ? 'COALESCE(name_zh, name)' : 'name'}) LIKE ? OR
+        LOWER(${chinese ? 'COALESCE(name_zh, name)' : 'name'}) LIKE ?) DESC, ${closest}
      LIMIT ${OURS}`,
     [
+      ...(chinese ? [`%${like(squashed)}%`] : []),
       `%${like(squashed)}%`,
       `${like(squashed)}%`,
       `${word}%`,
@@ -63,13 +70,21 @@ async function ourPlaces(db, text, near) {
     ],
   )
   return rows.map((r) => ({
-    name: r.name,
-    address: r.address ?? '',
+    name: (chinese && r.name_zh) || r.name,
+    english: r.name,
+    address: (chinese && r.address_zh) || r.address || '',
     lat: Number(r.lat),
     lng: Number(r.lng),
     kind: r.kind,
     copies: r.copies,
   }))
+}
+
+// OpenStreetMap writes many Hong Kong names in both languages, "尖沙咀 Tsim Sha Tsui".
+function chineseName(text) {
+  if (!text || !CJK.test(text)) return text
+  const cut = text.search(/(?<=[^\sA-Za-z])\s+[A-Za-z]/)
+  return (cut > 0 ? text.slice(0, cut) : text).trim()
 }
 
 const words = (name) =>
@@ -83,39 +98,46 @@ const words = (name) =>
 // Overture pins some places it could not locate in Central. When OpenStreetMap has the same
 // name somewhere else and ours is not one branch of a chain, OpenStreetMap's is believed.
 function misplaced(place, osm) {
-  if (place.copies !== 1) return false
-  const same = osm.filter((l) => words(l.name) === words(place.name))
+  if (place.copies !== 1 || !place.english) return false
+  const same = osm.filter((l) => l.english && words(l.english) === words(place.english))
   return same.length > 0 && same.every((l) => metres(l, place) > ELSEWHERE)
 }
 
 // Photon searches OpenStreetMap; it is run by Komoot.
-async function photon(text, near) {
+async function photon(text, near, lang) {
   const bias = near ? `&lat=${near.lat}&lon=${near.lng}` : ''
+  // Without a language Photon gives the names as OpenStreetMap writes them, in Chinese and English.
+  const wording = lang === 'en' ? '&lang=en' : ''
   const res = await fetch(
-    `https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&limit=${LIMIT}&lang=en&bbox=${HONG_KONG}${bias}`,
+    `https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&limit=${LIMIT}${wording}&bbox=${HONG_KONG}${bias}`,
     { signal: AbortSignal.timeout(3000) },
   )
   if (!res.ok) throw new Error(`landmark lookup ${res.status}`)
+  const shown = lang === 'en' ? english : chineseName
   return ((await res.json()).features ?? [])
     .filter(({ properties: p }) => p.state === 'Hong Kong' || p.city === 'Hong Kong')
     .map(({ properties: p, geometry }) => ({
-      name: english(p.name),
-      address: [english(p.street), english(p.district)].filter(Boolean).join(', '),
+      name: shown(p.name),
+      english: english(p.name),
+      address: [shown(p.street), shown(p.district)]
+        .filter(Boolean)
+        .join(lang === 'en' ? ', ' : ' '),
       lat: geometry.coordinates[1],
       lng: geometry.coordinates[0],
       kind: p.osm_value,
     }))
 }
 
-async function landmarks(text, near) {
-  const key = `${text.toLowerCase()}|${near ? `${near.lat.toFixed(2)},${near.lng.toFixed(2)}` : ''}`
+async function landmarks(text, near, lang) {
+  const spot = near ? `${near.lat.toFixed(2)},${near.lng.toFixed(2)}` : ''
+  const key = `${lang}|${text.toLowerCase()}|${spot}`
   const known = recall(landmarkCache, key)
   if (known) return known
 
-  let found = await photon(text, near)
+  let found = await photon(text, near, lang)
   // Names are often written as one word ("Chungking") and typed as two.
   if (found.length < 3 && /\s/.test(text)) {
-    found = found.concat(await photon(text.replace(/\s+/g, ''), near))
+    found = found.concat(await photon(text.replace(/\s+/g, ''), near, lang))
   }
   const named = new Set(found.filter((p) => !SKIP.has(p.kind)).map((p) => p.name.toLowerCase()))
   const entrances = new Set()
@@ -130,36 +152,49 @@ async function landmarks(text, near) {
   return found
 }
 
-export async function findPlaces(db, text, near) {
+export async function findPlaces(db, text, near, lang = 'en') {
   const [own, outside] = await Promise.allSettled([
-    ourPlaces(db, text, near),
-    landmarks(text, near),
+    ourPlaces(db, text, near, lang),
+    landmarks(text, near, lang),
   ])
   for (const result of [own, outside]) {
     if (result.status === 'rejected') console.error(result.reason)
   }
   const osm = outside.value ?? []
   const kept = (own.value ?? []).filter((place) => !misplaced(place, osm))
-  for (const place of kept) delete place.copies
-  const places = merge([...kept, ...osm])
+  const places = merge([...kept, ...osm]).map(({ copies, english, ...place }) => place)
   if (!places.length && [own, outside].some((r) => r.status === 'rejected')) {
     throw new Error('place lookup failed')
   }
   return places
 }
 
-function toAddress({ Address }) {
-  const { EngPremisesAddress: eng = {}, GeospatialInformation: geo } = Address.PremisesAddress
-  const { EngStreet: street, EngEstate: estate, EngDistrict: district } = eng
-  const road = [street?.BuildingNoFrom, street?.StreetName].filter(Boolean).join(' ')
-  const name = eng.BuildingName || estate?.EstateName || road
-  const address = [road !== name && road, district?.DcDistrict].filter(Boolean).join(', ')
+function toAddress({ Address }, lang) {
+  const {
+    EngPremisesAddress: eng = {},
+    ChiPremisesAddress: chi,
+    GeospatialInformation: geo,
+  } = Address.PremisesAddress
+  let name, address
+  if (lang !== 'en' && chi) {
+    const { ChiStreet: street, ChiEstate: estate, ChiDistrict: district } = chi
+    const road = street?.StreetName
+      ? `${street.StreetName}${street.BuildingNoFrom ?? ''}${street.BuildingNoFrom ? '號' : ''}`
+      : ''
+    name = chi.BuildingName || estate?.EstateName || road
+    address = [road !== name && road, district?.DcDistrict].filter(Boolean).join(' ')
+  } else {
+    const { EngStreet: street, EngEstate: estate, EngDistrict: district } = eng
+    const road = [street?.BuildingNoFrom, street?.StreetName].filter(Boolean).join(' ')
+    name = eng.BuildingName || estate?.EstateName || road
+    address = [road !== name && road, district?.DcDistrict].filter(Boolean).join(', ')
+  }
   return { name, address, lat: Number(geo.Latitude), lng: Number(geo.Longitude), kind: 'address' }
 }
 
 // Street addresses from the government's lookup, which is slower, so they are asked for apart.
-export async function findAddresses(text) {
-  const key = text.toLowerCase()
+export async function findAddresses(text, lang = 'en') {
+  const key = `${lang}|${text.toLowerCase()}`
   const known = recall(addressCache, key)
   if (known) return known
   const res = await fetch(`https://www.als.gov.hk/lookup?q=${encodeURIComponent(text)}&n=10`, {
@@ -167,7 +202,7 @@ export async function findAddresses(text) {
     signal: AbortSignal.timeout(6000),
   })
   if (!res.ok) throw new Error(`address lookup ${res.status}`)
-  const places = merge(((await res.json()).SuggestedAddress ?? []).map(toAddress))
+  const places = merge(((await res.json()).SuggestedAddress ?? []).map((a) => toAddress(a, lang)))
   remember(addressCache, key, places)
   return places
 }

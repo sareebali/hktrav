@@ -1,13 +1,15 @@
 import { Router } from 'express'
 import { XMLParser } from 'fast-xml-parser'
+import { langOf } from '../lib/lang.js'
 
 const router = Router()
 export default router
 
-const FEED = 'https://resource.data.one.gov.hk/td/en/specialtrafficnews.xml'
+// The feed has a page for each language; the Chinese ones put their text in the Chin fields.
+const FEED = (lang) => `https://resource.data.one.gov.hk/td/${lang}/specialtrafficnews.xml`
 const TTL = 5 * 60 * 1000
 const parser = new XMLParser({ parseTagValue: false })
-let cache
+const cache = {}
 
 // The feed escapes some punctuation twice, leaving codes in the parsed text.
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
@@ -26,28 +28,34 @@ function isoTime(text) {
   return `${y}-${two(mo)}-${two(d)}T${two(hour)}:${mi}:${s}+08:00`
 }
 
-async function readFeed() {
-  const res = await fetch(FEED, { signal: AbortSignal.timeout(8000) })
+async function readFeed(lang) {
+  const res = await fetch(FEED(lang), { signal: AbortSignal.timeout(8000) })
   if (!res.ok) throw new Error(`traffic news ${res.status}`)
   const messages = [parser.parse(await res.text()).body.message ?? []].flat()
+  const [short, long] = lang === 'en' ? ['EngShort', 'EngText'] : ['ChinShort', 'ChinText']
   return messages
     .map((m) => ({
       id: m.msgID,
-      title: unescape(m.EngShort || m.EngText).trim().split('\n')[0].trim(),
-      body: unescape(m.EngText || m.EngShort).trim(),
+      title: unescape(m[short] || m[long] || m.EngShort || m.EngText)
+        .trim()
+        .split('\n')[0]
+        .trim(),
+      body: unescape(m[long] || m[short] || m.EngText || m.EngShort).trim(),
       time: isoTime(m.ReferenceDate),
     }))
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time))
 }
 
 router.get('/', async (req, res) => {
-  if (!cache || Date.now() - cache.at >= TTL) {
+  const lang = langOf(req)
+  const hit = cache[lang]
+  if (!hit || Date.now() - hit.at >= TTL) {
     try {
-      cache = { at: Date.now(), notices: await readFeed() }
+      cache[lang] = { at: Date.now(), notices: await readFeed(lang) }
     } catch (err) {
       console.error(err)
-      if (!cache) return res.status(502).json({ error: 'Notices unavailable' })
+      if (!hit) return res.status(502).json({ error: 'Notices unavailable' })
     }
   }
-  res.json(cache.notices)
+  res.json(cache[lang].notices)
 })

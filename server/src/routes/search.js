@@ -118,7 +118,7 @@ router.get('/places', async (req, res) => {
   const lng = Number(req.query.lng || NaN)
   const near = Math.abs(lat) < 90 && Math.abs(lng) <= 180 ? { lat, lng } : undefined
   try {
-    res.json({ places: await findPlaces(db, q, near) })
+    res.json({ places: await findPlaces(db, q, near, langOf(req)) })
   } catch (err) {
     console.error(err)
     res.json({ places: [], placesError: true })
@@ -129,7 +129,7 @@ router.get('/addresses', async (req, res) => {
   const q = String(req.query.q ?? '').trim()
   if (q.length < 3) return res.json({ places: [] })
   try {
-    res.json({ places: await findAddresses(q) })
+    res.json({ places: await findAddresses(q, langOf(req)) })
   } catch (err) {
     console.error(err)
     res.json({ places: [], placesError: true })

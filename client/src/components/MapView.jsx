@@ -9,13 +9,12 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { fitPoints, layers, styleUrl, toFeatures } from '../lib/mapLayers.js'
-import { t } from '../i18n/index.js'
+import { fitPoints, labelField, layers, styleUrl, toFeatures } from '../lib/mapLayers.js'
+import { getLang, t } from '../i18n/index.js'
 
 const HONG_KONG = [114.1694, 22.3193]
 const TAP = 44
 const CREDIT_SHOWN = 5000
-const ENGLISH = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']]
 // Bundlers move the library away from the worker file it expects beside it.
 setWorkerUrl(workerUrl)
 
@@ -104,7 +103,8 @@ export default function MapView({
       for (const layer of map.getStyle().layers) {
         // Road shields show numbers, not names, and keep them.
         const field = JSON.stringify(layer.layout?.['text-field'] ?? '')
-        if (field.includes('name')) map.setLayoutProperty(layer.id, 'text-field', ENGLISH)
+        if (field.includes('name'))
+          map.setLayoutProperty(layer.id, 'text-field', labelField(getLang()))
       }
       const { features, theme } = latest.current
       for (const [id, data] of Object.entries(features))
