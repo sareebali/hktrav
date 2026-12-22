@@ -325,3 +325,13 @@ test('gives government addresses in Chinese', async () => {
   const { body } = await api.get('/api/search/addresses').query({ q: 'ocean', lang: 'tc' })
   expect(body.places[0]).toMatchObject({ name: '海洋公園', address: '黃竹坑道180號 南區' })
 })
+
+test('under a Chinese name, an English address is kept only when it is a street', async () => {
+  await pool.query(
+    `INSERT INTO places (id, name, squashed, kind, address, name_zh, squashed_zh, lat, lng, confidence)
+     VALUES ('zh3', 'Wing Wah', 'wingwah', 'restaurant', 'Kowloon', '榮華餅家', '榮華餅家', 22.31, 114.17, 0.9),
+            ('zh4', 'Hang Heung', 'hangheung', 'restaurant', 'Un Chau St, 340', '恒香老餅家', '恒香老餅家', 22.32, 114.16, 0.9)`,
+  )
+  expect((await inChinese('榮華餅家')).body.places[0].address).toBe('')
+  expect((await inChinese('恒香老餅家')).body.places[0].address).toBe('Un Chau St, 340')
+})

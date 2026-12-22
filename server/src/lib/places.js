@@ -72,12 +72,18 @@ async function ourPlaces(db, text, near, lang) {
   return rows.map((r) => ({
     name: (chinese && r.name_zh) || r.name,
     english: r.name,
-    address: (chinese && r.address_zh) || r.address || '',
+    address: addressIn(chinese, r),
     lat: Number(r.lat),
     lng: Number(r.lng),
     kind: r.kind,
     copies: r.copies,
   }))
+}
+
+// Under a Chinese name an English address only helps when it is a street, not just "Kowloon".
+function addressIn(chinese, r) {
+  if (!chinese || !r.name_zh) return r.address ?? ''
+  return r.address_zh || (/\d/.test(r.address ?? '') ? r.address : '')
 }
 
 // OpenStreetMap writes many Hong Kong names in both languages, "尖沙咀 Tsim Sha Tsui".
