@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { findAddresses, findPlaces } from '../lib/places.js'
+import { langOf, named } from '../lib/lang.js'
 import { compareVariants, notCtbDuplicate, variantColumns } from '../lib/variant.js'
 
 const router = Router()
@@ -28,10 +29,11 @@ router.get('/', async (req, res) => {
   const q = String(req.query.q ?? '').trim()
   if (!q) return res.status(400).json({ error: 'Missing search text' })
   const db = req.app.locals.db
+  const lang = langOf(req)
   const long = q.length >= 3
 
   const [byNumber] = await db.query(
-    `SELECT ${variantColumns} FROM routes r WHERE LOWER(r.route) LIKE ? AND ${notCtbDuplicate}`,
+    `SELECT ${variantColumns(lang)} FROM routes r WHERE LOWER(r.route) LIKE ? AND ${notCtbDuplicate}`,
     [`${like(q)}%`],
   )
   let routes = byNumber.sort(compareVariants).slice(0, 20)
@@ -40,38 +42,42 @@ router.get('/', async (req, res) => {
   if (long) {
     const contains = `%${like(q)}%`
     const [byPlace] = await db.query(
-      `SELECT ${variantColumns} FROM routes r
-       WHERE (LOWER(r.orig_en) LIKE ? OR LOWER(r.dest_en) LIKE ?) AND LOWER(r.route) NOT LIKE ?
-         AND ${notCtbDuplicate}`,
-      [contains, contains, `${like(q)}%`],
+      `SELECT ${variantColumns(lang)} FROM routes r
+       WHERE (LOWER(r.orig_en) LIKE ? OR LOWER(r.dest_en) LIKE ? OR r.orig_tc LIKE ?
+         OR r.dest_tc LIKE ? OR r.orig_sc LIKE ? OR r.dest_sc LIKE ?)
+         AND LOWER(r.route) NOT LIKE ? AND ${notCtbDuplicate}`,
+      [...Array(6).fill(contains), `${like(q)}%`],
     )
     routes = routes.concat(byPlace.sort(compareVariants)).slice(0, 20)
 
     // Busiest stop names first, so a broad word still reaches the places people ride from.
     const [names] = await db.query(
-      `SELECT s.name_en AS name, COUNT(*) AS calls FROM stops s
+      `SELECT s.name_en AS nameKey, MIN(${named(lang, 's.name')}) AS name, COUNT(*) AS calls
+       FROM stops s
        JOIN route_stops rs ON rs.co = s.co AND rs.stop_id = s.stop_id
        JOIN routes r ON r.co = rs.co AND r.route = rs.route AND r.bound = rs.bound
          AND r.service_type = rs.service_type
-       WHERE LOWER(s.name_en) LIKE ? AND s.lat IS NOT NULL AND ${notCtbDuplicate}
+       WHERE (LOWER(s.name_en) LIKE ? OR s.name_tc LIKE ? OR s.name_sc LIKE ?)
+         AND s.lat IS NOT NULL AND ${notCtbDuplicate}
        GROUP BY s.name_en ORDER BY calls DESC, s.name_en LIMIT ${STOP_NAMES}`,
-      [contains],
+      [contains, contains, contains],
     )
     if (names.length) {
       const [calls] = await db.query(
-        `SELECT s.co AS stopCo, s.stop_id AS stopId, s.name_en AS name, s.lat, s.lng, ${variantColumns}
+        `SELECT s.co AS stopCo, s.stop_id AS stopId, s.name_en AS nameKey, ${named(lang, 's.name')} AS name, s.lat, s.lng,
+           ${variantColumns(lang)}
          FROM stops s
          JOIN route_stops rs ON rs.co = s.co AND rs.stop_id = s.stop_id
          JOIN routes r ON r.co = rs.co AND r.route = rs.route AND r.bound = rs.bound
            AND r.service_type = rs.service_type
          WHERE s.name_en IN (?) AND s.lat IS NOT NULL AND ${notCtbDuplicate} ORDER BY s.stop_id`,
-        [names.map((n) => n.name)],
+        [names.map((n) => n.nameKey)],
       )
-      const byName = Map.groupBy(calls, (c) => c.name)
+      const byName = Map.groupBy(calls, (c) => c.nameKey)
       const seen = new Set(routes.map(variantKey))
       const picked = []
-      for (const { name } of names) {
-        const here = byName.get(name)
+      for (const { nameKey } of names) {
+        const here = byName.get(nameKey)
         stops.push(...stopsNamed([...here]))
 
         const unique = new Map(here.map((c) => [variantKey(c), c]))
@@ -85,10 +91,10 @@ router.get('/', async (req, res) => {
       // A route that calls at several matching stops names all of them.
       const callsAt = Map.groupBy(calls, variantKey)
       for (const c of picked) {
-        const here = new Set(callsAt.get(variantKey(c)).map((x) => x.name))
+        const here = new Set(callsAt.get(variantKey(c)).map((x) => x.nameKey))
         const via = names
+          .filter((n) => here.has(n.nameKey))
           .map((n) => n.name)
-          .filter((n) => here.has(n))
           .join(', ')
         const { co, route, bound, serviceType, origin, destination, operator } = c
         routes.push({ co, route, bound, serviceType, origin, destination, operator, via })

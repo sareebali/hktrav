@@ -23,13 +23,20 @@ test('imports routes, stops and route stops', async () => {
   expect(stop.lat).toBe(22.345415)
   expect(stop.lng).toBe(114.19264)
   const [[route]] = await pool.query("SELECT * FROM routes WHERE route = '1A'")
-  expect(route).toMatchObject({ bound: 'O', service_type: 1, dest_en: 'STAR FERRY', operator: 'KMB' })
+  expect(route).toMatchObject({
+    bound: 'O',
+    service_type: 1,
+    dest_en: 'STAR FERRY',
+    operator: 'KMB',
+  })
 })
 
 test('a re-run replaces rather than duplicates', async () => {
   await importKmb(pool, stub)
   await importKmb(pool, stub)
-  expect([await count('routes'), await count('stops'), await count('route_stops')]).toEqual([2, 4, 6])
+  expect([await count('routes'), await count('stops'), await count('route_stops')]).toEqual([
+    2, 4, 6,
+  ])
 })
 
 test('keeps earlier data when a download fails', async () => {
@@ -39,7 +46,9 @@ test('keeps earlier data when a download fails', async () => {
     return stub(url)
   }
   await expect(importKmb(pool, broken)).rejects.toThrow('boom')
-  expect([await count('routes'), await count('stops'), await count('route_stops')]).toEqual([2, 4, 6])
+  expect([await count('routes'), await count('stops'), await count('route_stops')]).toEqual([
+    2, 4, 6,
+  ])
 })
 
 test('leaves citybus rows alone', async () => {
@@ -66,4 +75,14 @@ test('keeps matched labels, fares and partners until they are worked out again',
   expect(route.operator).toBe('KMB+CTB')
   const [[stop]] = await pool.query("SELECT * FROM route_stops WHERE route = '1A' AND seq = 1")
   expect(stop).toMatchObject({ fare: 6.7, partner_stop_id: '001', partner_bound: 'I' })
+})
+
+test('keeps the Chinese names the operator gives', async () => {
+  await importKmb(pool, stub)
+  const [[route]] = await pool.query("SELECT * FROM routes WHERE route = '1A'")
+  expect(route).toMatchObject({ orig_tc: '秀茂坪', dest_tc: '尖沙咀碼頭', dest_sc: '尖沙咀码头' })
+  const [[stop]] = await pool.query("SELECT * FROM stops WHERE name_en = 'MIDDLE ROAD'")
+  expect(stop).toMatchObject({ name_tc: '中間道', name_sc: '中间道' })
+  const [[bare]] = await pool.query("SELECT * FROM stops WHERE name_en = 'STAR FERRY'")
+  expect(bare.name_tc).toBeNull()
 })

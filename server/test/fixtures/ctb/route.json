@@ -1,4 +1,4 @@
 {"data":[
-{"co":"CTB","route":"1","orig_en":"Central (Macao Ferry)","dest_en":"Happy Valley (Upper)"},
+{"co":"CTB","route":"1","orig_en":"Central (Macao Ferry)","orig_tc":"中環 (港澳碼頭)","orig_sc":"中环 (港澳码头)","dest_en":"Happy Valley (Upper)","dest_tc":"跑馬地(上)","dest_sc":"跑马地(上)"},
 {"co":"CTB","route":"B3A","orig_en":"Tuen Mun","dest_en":"Shenzhen Bay Port"}
 ]}

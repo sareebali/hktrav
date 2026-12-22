@@ -1,6 +1,21 @@
 import { carryOver, replaceRows, transaction } from '../db/write.js'
 import { fetchJson } from './http.js'
 
+const ROUTE_COLUMNS = [
+  'co',
+  'route',
+  'bound',
+  'service_type',
+  'orig_en',
+  'orig_tc',
+  'orig_sc',
+  'dest_en',
+  'dest_tc',
+  'dest_sc',
+  'operator',
+]
+const STOP_COLUMNS = ['co', 'stop_id', 'name_en', 'name_tc', 'name_sc', 'lat', 'lng']
+
 const BASE = 'https://data.etabus.gov.hk/v1/transport/kmb'
 
 export async function importKmb(pool, fetch = fetchJson) {
@@ -35,22 +50,24 @@ export async function importKmb(pool, fetch = fetchJson) {
       'routes',
       where,
       labelled.map((r) => ({ ...r, operator: r.operator ?? 'KMB' })),
-      ['co', 'route', 'bound', 'service_type', 'orig_en', 'dest_en', 'operator'],
+      ROUTE_COLUMNS,
     )
     await replaceRows(
       conn,
       'stops',
       where,
-      stops.map((s) => ({ ...where, stop_id: s.stop, name_en: s.name_en, lat: s.lat, lng: s.long })),
-      ['co', 'stop_id', 'name_en', 'lat', 'lng'],
+      stops.map((s) => ({ ...s, ...where, stop_id: s.stop, lng: s.long })),
+      STOP_COLUMNS,
     )
-    await replaceRows(
-      conn,
-      'route_stops',
-      where,
-      priced,
-      ['co', ...variant, 'seq', 'stop_id', 'fare', 'partner_stop_id', 'partner_bound'],
-    )
+    await replaceRows(conn, 'route_stops', where, priced, [
+      'co',
+      ...variant,
+      'seq',
+      'stop_id',
+      'fare',
+      'partner_stop_id',
+      'partner_bound',
+    ])
   })
   return { routes: routes.length, stops: stops.length, routeStops: routeStops.length }
 }

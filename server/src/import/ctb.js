@@ -18,10 +18,14 @@ export async function importCtb(pool, fetch = fetchJson, { concurrency = 5 } = {
         limit(async () => {
           const { data } = await fetch(`${BASE}/route-stop/ctb/${r.route}/${dir}`)
           if (!data.length) return
-          const [orig_en, dest_en] =
-            bound === 'O' ? [r.orig_en, r.dest_en] : [r.dest_en, r.orig_en]
+          const [from, to] = bound === 'O' ? ['orig', 'dest'] : ['dest', 'orig']
           const key = { co: 'CTB', route: r.route, bound, service_type: 1 }
-          routes.push({ ...key, orig_en, dest_en })
+          const names = {}
+          for (const l of ['en', 'tc', 'sc']) {
+            names[`orig_${l}`] = r[`${from}_${l}`]
+            names[`dest_${l}`] = r[`${to}_${l}`]
+          }
+          routes.push({ ...key, ...names })
           for (const s of data) routeStops.push({ ...key, seq: s.seq, stop_id: s.stop })
         }),
       ),
@@ -38,7 +42,7 @@ export async function importCtb(pool, fetch = fetchJson, { concurrency = 5 } = {
         try {
           const { data } = await fetch(`${BASE}/stop/${id}`)
           if (!data.name_en) throw new Error(`empty stop ${id}`)
-          stops.push({ co: 'CTB', stop_id: id, name_en: data.name_en, lat: data.lat, lng: data.long })
+          stops.push({ ...data, co: 'CTB', stop_id: id, lng: data.long })
         } catch (err) {
           console.warn(err.message)
           failed.push(id)
@@ -66,18 +70,30 @@ export async function importCtb(pool, fetch = fetchJson, { concurrency = 5 } = {
       'bound',
       'service_type',
       'orig_en',
+      'orig_tc',
+      'orig_sc',
       'dest_en',
+      'dest_tc',
+      'dest_sc',
       'operator',
     ])
     // A stop that failed today keeps what was known about it.
     if (failed.length) {
       const [kept] = await conn.query(
-        "SELECT co, stop_id, name_en, lat, lng FROM stops WHERE co = 'CTB' AND stop_id IN (?)",
+        "SELECT co, stop_id, name_en, name_tc, name_sc, lat, lng FROM stops WHERE co = 'CTB' AND stop_id IN (?)",
         [failed],
       )
       stops.push(...kept)
     }
-    await replaceRows(conn, 'stops', where, stops, ['co', 'stop_id', 'name_en', 'lat', 'lng'])
+    await replaceRows(conn, 'stops', where, stops, [
+      'co',
+      'stop_id',
+      'name_en',
+      'name_tc',
+      'name_sc',
+      'lat',
+      'lng',
+    ])
     await replaceRows(conn, 'route_stops', where, priced, [
       'co',
       'route',

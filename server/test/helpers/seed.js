@@ -54,3 +54,16 @@ export async function seed(pool) {
     [routeStops],
   )
 }
+
+export async function seedChinese(pool) {
+  await pool.query(
+    `UPDATE routes SET dest_tc = '尖沙咀碼頭', dest_sc = '尖沙咀码头', orig_tc = '秀茂坪', orig_sc = '秀茂坪'
+     WHERE co = 'KMB' AND route = '1A' AND bound = 'O'`,
+  )
+  await pool.query(
+    "UPDATE stops SET name_tc = '中間道', name_sc = '中间道' WHERE co = 'KMB' AND stop_id = 'A'",
+  )
+  await pool.query(
+    "UPDATE stops SET name_tc = '尖沙咀碼頭巴士總站', name_sc = '尖沙咀码头巴士总站' WHERE stop_id IN ('B', 'B2')",
+  )
+}

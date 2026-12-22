@@ -1,5 +1,9 @@
-export const variantColumns = `r.co, r.route, r.bound, r.service_type AS serviceType,
-  r.orig_en AS origin, r.dest_en AS destination, r.operator`
+import { named } from './lang.js'
+
+export const variantColumns = (
+  lang = 'en',
+) => `r.co, r.route, r.bound, r.service_type AS serviceType,
+  ${named(lang, 'r.orig')} AS origin, ${named(lang, 'r.dest')} AS destination, r.operator`
 
 // Joint routes are listed once, under KMB.
 export const notCtbDuplicate = `NOT (r.co = 'CTB' AND EXISTS (SELECT 1 FROM routes k

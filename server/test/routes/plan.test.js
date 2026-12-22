@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createApp } from '../../src/api.js'
 import { loadPlanner } from '../../src/services/planner.js'
 import { testPool } from '../helpers/db.js'
-import { seed } from '../helpers/seed.js'
+import { seed, seedChinese } from '../helpers/seed.js'
 
 const pool = await testPool()
 const api = request(createApp({ db: pool, planner: loadPlanner(pool) }))
@@ -50,4 +50,15 @@ test('plans for a chosen time within the next week', async () => {
   for (const bad of ['soon', Date.now() + 9 * day, Date.now() - 9 * day]) {
     expect((await fake.get('/api/plan').query({ ...good, at: bad })).status).toBe(400)
   }
+})
+
+test('names the stops and destinations of a journey in the language asked for', async () => {
+  await seedChinese(pool)
+  const { body } = await api.get('/api/plan').query({ ...good, lang: 'tc' })
+  const [leg] = body.journeys[0].legs
+  expect(leg.destination).toBe('尖沙咀碼頭')
+  expect(leg.board.name).toBe('中間道')
+  expect(body.journeys[0].steps[0].to.name).toBe('中間道')
+  const english = await api.get('/api/plan').query(good)
+  expect(english.body.journeys[0].legs[0].board.name).toBe('MIDDLE ROAD')
 })

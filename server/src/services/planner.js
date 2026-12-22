@@ -296,7 +296,7 @@ export function buildPlanner(rows, variants, timetables = [], shapes = []) {
 // Special departures are left out: they may not run when the rider wants to travel.
 export async function readPlanner(db) {
   const [variants] = await db.query(
-    `SELECT ${variantColumns} FROM routes r WHERE r.service_type = 1 AND ${notCtbDuplicate}`,
+    `SELECT ${variantColumns()} FROM routes r WHERE r.service_type = 1 AND ${notCtbDuplicate}`,
   )
   const [rows] = await db.query(
     `SELECT rs.co, rs.route, rs.bound, rs.service_type AS serviceType, rs.seq,

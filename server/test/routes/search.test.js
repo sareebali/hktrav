@@ -3,7 +3,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { createApp } from '../../src/api.js'
 import { testPool } from '../helpers/db.js'
-import { seed } from '../helpers/seed.js'
+import { seed, seedChinese } from '../helpers/seed.js'
 
 const pool = await testPool()
 const api = request(createApp({ db: pool }))
@@ -257,4 +257,15 @@ test('lists each stop that shares a name, with where its buses go', async () => 
     ['E', ['TAI KOK TSUI', 'NIGHT START']],
     ['E2', ['KENNEDY TOWN']],
   ])
+})
+
+test('finds stops and routes by their Chinese names and answers in the language asked for', async () => {
+  await seedChinese(pool)
+  const { body } = await api.get('/api/search').query({ q: '尖沙咀碼頭', lang: 'tc' })
+  expect(body.stops.map((s) => s.name)).toContain('尖沙咀碼頭巴士總站')
+  expect(body.routes.find((r) => r.route === '1A').destination).toBe('尖沙咀碼頭')
+  const simplified = await api.get('/api/search').query({ q: '尖沙咀码头', lang: 'sc' })
+  expect(simplified.body.stops.map((s) => s.name)).toContain('尖沙咀码头巴士总站')
+  const english = await api.get('/api/search').query({ q: 'star ferry', lang: 'tc' })
+  expect(english.body.stops.map((s) => s.name)).toContain('尖沙咀碼頭巴士總站')
 })

@@ -2,7 +2,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createApp } from '../../src/api.js'
 import { testPool } from '../helpers/db.js'
-import { seed } from '../helpers/seed.js'
+import { seed, seedChinese } from '../helpers/seed.js'
 
 const pool = await testPool()
 const api = request(createApp({ db: pool }))
@@ -106,4 +106,17 @@ test('includes the drawn route when its shape is known', async () => {
   )
   expect((await api.get('/api/routes/KMB/1A/O/1')).body.shape).toEqual(path)
   expect((await api.get('/api/routes/KMB/1/O/1')).body.shape).toBeNull()
+})
+
+test('names a route in the language asked for, English where there is no translation', async () => {
+  await seedChinese(pool)
+  const tc = await api.get('/api/routes/KMB/1A/O/1?lang=tc')
+  expect(tc.body).toMatchObject({ origin: '秀茂坪', destination: '尖沙咀碼頭' })
+  expect(tc.body.stops.map((s) => s.name)).toEqual(['中間道', '尖沙咀碼頭巴士總站', 'FAR AWAY'])
+  const sc = await api.get('/api/routes/KMB/1A/O/1?lang=sc')
+  expect(sc.body.destination).toBe('尖沙咀码头')
+  const missing = await api.get('/api/routes/KMB/2/O/1?lang=tc')
+  expect(missing.body.destination).toBe('STAR FERRY (CIRCULAR)')
+  const odd = await api.get('/api/routes/KMB/1A/O/1?lang=fr%27%3B')
+  expect(odd.body.destination).toBe('STAR FERRY')
 })

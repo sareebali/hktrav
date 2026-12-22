@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { langOf, named } from '../lib/lang.js'
 import { compareVariants, notCtbDuplicate, variantColumns } from '../lib/variant.js'
 
 const router = Router()
@@ -6,7 +7,7 @@ export default router
 
 router.get('/', async (req, res) => {
   const [rows] = await req.app.locals.db.query(
-    `SELECT ${variantColumns} FROM routes r WHERE ${notCtbDuplicate}`,
+    `SELECT ${variantColumns(langOf(req))} FROM routes r WHERE ${notCtbDuplicate}`,
   )
   res.set('Cache-Control', 'public, max-age=3600').json(rows.sort(compareVariants))
 })
@@ -23,7 +24,7 @@ router.get('/:co/:route', async (req, res) => {
   const { co } = req.params
   const route = req.params.route.toUpperCase()
   const [rows] = await req.app.locals.db.query(
-    `SELECT ${variantColumns} FROM routes r WHERE r.co = ? AND r.route = ?`,
+    `SELECT ${variantColumns(langOf(req))} FROM routes r WHERE r.co = ? AND r.route = ?`,
     [co, route],
   )
   if (!rows.length) return res.status(404).json({ error: 'Route not found' })
@@ -41,9 +42,9 @@ function variantKey(req, res) {
   return [req.params.co, route, bound, serviceType]
 }
 
-const findVariant = async (db, key) => {
+const findVariant = async (db, key, lang) => {
   const [[variant]] = await db.query(
-    `SELECT ${variantColumns} FROM routes r
+    `SELECT ${variantColumns(lang)} FROM routes r
      WHERE r.co = ? AND r.route = ? AND r.bound = ? AND r.service_type = ?`,
     key,
   )
@@ -54,11 +55,12 @@ router.get('/:co/:route/:bound/:serviceType', async (req, res) => {
   const key = variantKey(req, res)
   if (!key) return
   const db = req.app.locals.db
-  const variant = await findVariant(db, key)
+  const lang = langOf(req)
+  const variant = await findVariant(db, key, lang)
   if (!variant) return res.status(404).json({ error: 'Route not found' })
 
   const [stops] = await db.query(
-    `SELECT rs.seq, rs.stop_id AS stopId, s.name_en AS name, s.lat, s.lng, rs.fare,
+    `SELECT rs.seq, rs.stop_id AS stopId, ${named(lang, 's.name')} AS name, s.lat, s.lng, rs.fare,
        rs.partner_stop_id AS partnerStopId, rs.partner_bound AS partnerBound
      FROM route_stops rs LEFT JOIN stops s ON s.co = rs.co AND s.stop_id = rs.stop_id
      WHERE rs.co = ? AND rs.route = ? AND rs.bound = ? AND rs.service_type = ?
@@ -76,7 +78,7 @@ router.get('/:co/:route/:bound/:serviceType/timetable', async (req, res) => {
   const key = variantKey(req, res)
   if (!key) return
   const db = req.app.locals.db
-  if (!(await findVariant(db, key))) return res.status(404).json({ error: 'Route not found' })
+  if (!(await findVariant(db, key, 'en'))) return res.status(404).json({ error: 'Route not found' })
 
   const [rows] = await db.query(
     `SELECT day_type AS day, start_time AS start, end_time AS end, headway_min AS headwayMin

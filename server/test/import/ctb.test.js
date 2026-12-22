@@ -76,7 +76,9 @@ test('refuses to wipe data when every direction comes back empty', async () => {
 test('keeps matched labels and fares until they are worked out again', async () => {
   await importCtb(pool, stub)
   await pool.query("UPDATE routes SET operator = 'KMB+CTB' WHERE route = '1'")
-  await pool.query("UPDATE route_stops SET fare = 4.5 WHERE route = '1' AND bound = 'O' AND seq = 1")
+  await pool.query(
+    "UPDATE route_stops SET fare = 4.5 WHERE route = '1' AND bound = 'O' AND seq = 1",
+  )
   await importCtb(pool, stub)
   const [[route]] = await pool.query("SELECT operator FROM routes WHERE route = '1' LIMIT 1")
   expect(route.operator).toBe('KMB+CTB')
@@ -84,4 +86,15 @@ test('keeps matched labels and fares until they are worked out again', async () 
     "SELECT fare FROM route_stops WHERE route = '1' AND bound = 'O' AND seq = 1",
   )
   expect(stop.fare).toBe(4.5)
+})
+
+test('swaps the Chinese names with the direction', async () => {
+  await importCtb(pool, stub)
+  const [rows] = await pool.query("SELECT * FROM routes WHERE route = '1' ORDER BY bound DESC")
+  expect(rows.map((r) => [r.bound, r.orig_tc, r.dest_tc])).toEqual([
+    ['O', '中環 (港澳碼頭)', '跑馬地(上)'],
+    ['I', '跑馬地(上)', '中環 (港澳碼頭)'],
+  ])
+  const [[stop]] = await pool.query("SELECT * FROM stops WHERE stop_id = '001001'")
+  expect(stop).toMatchObject({ name_tc: '港澳碼頭', name_sc: '港澳码头' })
 })

@@ -1,4 +1,6 @@
 import { Router } from 'express'
+import { langOf } from '../lib/lang.js'
+import { localise } from '../lib/localise.js'
 
 const router = Router()
 const AHEAD = 8 * 24 * 3600 * 1000
@@ -21,5 +23,6 @@ router.get('/', async (req, res) => {
     return res.status(400).json({ error: 'Invalid journey request' })
   }
   const planner = await req.app.locals.planner()
-  res.json(planner.plan({ from, to, now: when }))
+  const found = planner.plan({ from, to, now: when })
+  res.json(await localise(req.app.locals.db, found, langOf(req)))
 })

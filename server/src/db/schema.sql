@@ -4,7 +4,11 @@ CREATE TABLE IF NOT EXISTS routes (
   bound CHAR(1) NOT NULL,
   service_type TINYINT NOT NULL,
   orig_en VARCHAR(120),
+  orig_tc VARCHAR(120),
+  orig_sc VARCHAR(120),
   dest_en VARCHAR(120),
+  dest_tc VARCHAR(120),
+  dest_sc VARCHAR(120),
   operator VARCHAR(8) NOT NULL,
   PRIMARY KEY (co, route, bound, service_type),
   INDEX (dest_en),
@@ -15,6 +19,8 @@ CREATE TABLE IF NOT EXISTS stops (
   co CHAR(3) NOT NULL,
   stop_id VARCHAR(16) NOT NULL,
   name_en VARCHAR(160),
+  name_tc VARCHAR(160),
+  name_sc VARCHAR(160),
   lat DECIMAL(9,6),
   lng DECIMAL(9,6),
   PRIMARY KEY (co, stop_id),
@@ -80,3 +86,15 @@ CREATE TABLE IF NOT EXISTS place_sources (
   source VARCHAR(20) NOT NULL PRIMARY KEY,
   version VARCHAR(40) NOT NULL
 );
+
+ALTER TABLE routes ADD COLUMN orig_tc VARCHAR(120);
+
+ALTER TABLE routes ADD COLUMN orig_sc VARCHAR(120);
+
+ALTER TABLE routes ADD COLUMN dest_tc VARCHAR(120);
+
+ALTER TABLE routes ADD COLUMN dest_sc VARCHAR(120);
+
+ALTER TABLE stops ADD COLUMN name_tc VARCHAR(160);
+
+ALTER TABLE stops ADD COLUMN name_sc VARCHAR(160);

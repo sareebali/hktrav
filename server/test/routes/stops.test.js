@@ -2,7 +2,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createApp } from '../../src/api.js'
 import { testPool } from '../helpers/db.js'
-import { seed } from '../helpers/seed.js'
+import { seed, seedChinese } from '../helpers/seed.js'
 
 const pool = await testPool()
 const api = request(createApp({ db: pool }))
@@ -65,4 +65,13 @@ test('returns one stop with its routes', async () => {
 test('404s on an unknown stop', async () => {
   expect((await api.get('/api/stops/KMB/NOPE')).status).toBe(404)
   expect((await api.get('/api/stops/XYZ/A')).status).toBe(404)
+})
+
+test('names stops and destinations in the language asked for', async () => {
+  await seedChinese(pool)
+  const { body } = await nearby({ lat: 22.3, lng: 114.17, lang: 'tc' })
+  expect(body[0]).toMatchObject({ stopId: 'A', name: '中間道' })
+  expect(body[0].routes[0].destination).toBe('尖沙咀碼頭')
+  const one = await api.get('/api/stops/KMB/A?lang=sc')
+  expect(one.body.name).toBe('中间道')
 })

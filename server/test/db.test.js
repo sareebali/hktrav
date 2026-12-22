@@ -29,3 +29,13 @@ test('migrate adds indexes to tables made before them', async () => {
   const [rows] = await pool.query("SHOW INDEX FROM places WHERE Key_name = 'places_squashed'")
   expect(rows).toHaveLength(1)
 })
+
+test('migrate adds Chinese name columns to tables made before them', async () => {
+  await pool.query('ALTER TABLE stops DROP COLUMN name_tc').catch(() => {})
+  await pool.query('ALTER TABLE routes DROP COLUMN dest_sc').catch(() => {})
+  await migrate(pool)
+  await migrate(pool)
+  const [stops] = await pool.query("SHOW COLUMNS FROM stops LIKE 'name_tc'")
+  const [routes] = await pool.query("SHOW COLUMNS FROM routes LIKE 'dest_sc'")
+  expect([stops.length, routes.length]).toEqual([1, 1])
+})
