@@ -1,5 +1,6 @@
 import cors from 'cors'
 import express from 'express'
+import names from './routes/names.js'
 import notices from './routes/notices.js'
 import plan from './routes/plan.js'
 import routes from './routes/routes.js'
@@ -30,6 +31,7 @@ export function createApp({ db, planner, ready } = {}) {
   app.use('/api/stops', stops)
   app.use('/api/plan', plan)
   app.use('/api/notices', notices)
+  app.use('/api/names', names)
   app.use('/api/walk', walk)
 
   app.use((req, res) => res.status(404).json({ error: 'Not found' }))

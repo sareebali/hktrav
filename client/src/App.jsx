@@ -10,11 +10,14 @@ import RoutePage from './pages/RoutePage.jsx'
 import SavedPage from './pages/SavedPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
 import StopPage from './pages/StopPage.jsx'
+import { t, useLang } from './i18n/index.js'
 
+// Keyed by language so every page starts again with its text and data in the new language.
 export default function App() {
+  const lang = useLang()
   return (
     <BrowserRouter>
-      <Routes>
+      <Routes key={lang}>
         <Route element={<AppShell />}>
           <Route path="/" element={<NearbyPage />} />
           <Route path="/map" element={<MapPage />} />
@@ -29,7 +32,7 @@ export default function App() {
             path="*"
             element={
               <EmptyState>
-                This page doesn’t exist. <Link to="/">Go to nearby buses</Link>
+                {t('app.notFound')} <Link to="/">{t('app.goNearby')}</Link>
               </EmptyState>
             }
           />

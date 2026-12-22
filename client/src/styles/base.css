@@ -690,6 +690,11 @@ input {
   padding: 0;
 }
 
+.lang-toggle {
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+
 .icon-button svg {
   width: 1.4rem;
   height: 1.4rem;

@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { t } from '../i18n/index.js'
 
 function Walker() {
   return (
@@ -18,8 +19,8 @@ function Chevron() {
 }
 
 function walkText({ minutes, to }, destination) {
-  const name = to.name ?? destination ?? 'your destination'
-  return minutes ? `Walk ${minutes} min to ${name}` : `Walk to ${name}`
+  const name = to.name ?? destination ?? t('journey.destination')
+  return minutes ? t('journey.walkTo', { minutes, name }) : t('journey.walkToShort', { name })
 }
 
 export default function JourneyCard({ journey, selected, onSelect, destination, children }) {
@@ -42,11 +43,11 @@ export default function JourneyCard({ journey, selected, onSelect, destination, 
             </span>
           ))}
         </span>
-        <span className="journey-time">{minutes} min</span>
+        <span className="journey-time">{t('journey.minutes', { n: minutes })}</span>
         <span className="row-detail journey-detail">
           {children}
-          <span>{fare === null ? 'Fare not available' : `$${fare.toFixed(1)}`}</span>
-          <span>{walkMetres} m walk</span>
+          <span>{fare === null ? t('route.fareNone') : t('journey.fare', { fare: fare.toFixed(1) })}</span>
+          <span>{t('common.walkMetres', { n: walkMetres })}</span>
         </span>
       </button>
       {selected && (
@@ -55,7 +56,7 @@ export default function JourneyCard({ journey, selected, onSelect, destination, 
             step.type === 'walk' ? (
               <li key={i} className="step step-walk">
                 <span className="row-title">{walkText(step, destination)}</span>
-                <span className="row-detail">{Math.round(step.metres)} m</span>
+                <span className="row-detail">{t('common.metres', { n: Math.round(step.metres) })}</span>
               </li>
             ) : (
               <li key={i} className="step step-bus">
@@ -65,10 +66,17 @@ export default function JourneyCard({ journey, selected, onSelect, destination, 
                 >
                   <span className="strip-bus">{step.leg.route}</span>
                   <span>
-                    <span className="row-title">Board at {step.leg.board.name}</span>
+                    <span className="row-title">
+                      {t('journey.board', { name: step.leg.board.name })}
+                    </span>
                     <span className="row-detail">
-                      Towards {step.leg.destination} · {step.leg.stops} stops, about{' '}
-                      {step.leg.minutes} min · Get off at {step.leg.alight.name}
+                      {t('journey.ride', {
+                        destination: step.leg.destination,
+                        stops: step.leg.stops,
+                        n: step.leg.stops,
+                        minutes: step.leg.minutes,
+                        alight: step.leg.alight.name,
+                      })}
                     </span>
                   </span>
                 </Link>

@@ -3,6 +3,7 @@ import { formatEta, targetKey, variantKey } from '../api/eta.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { dropRepeats } from '../lib/nearby.js'
 import { Countdown } from './Countdown.jsx'
+import { t } from '../i18n/index.js'
 
 const SHOWN = 4
 
@@ -22,7 +23,7 @@ export default function StopSheet({ stop, onClose }) {
     <section className="stop-sheet" aria-labelledby="stop-sheet-name">
       <div className="stop-sheet-head">
         <h2 id="stop-sheet-name">{stop.name}</h2>
-        <button type="button" className="map-control" aria-label="Close" onClick={onClose}>
+        <button type="button" className="map-control" aria-label={t('common.close')} onClick={onClose}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
@@ -35,7 +36,7 @@ export default function StopSheet({ stop, onClose }) {
             <li key={`${variantKey(card)}|${card.seq}`}>
               <span className="strip-bus">{card.route}</span>
               <span className="stop-sheet-place">
-                <span className="row-detail">to {card.destination}</span>
+                <span className="row-detail">{t('route.to', { destination: card.destination })}</span>
                 {/* A note like "only operates on school days" is too long for the time column. */}
                 {eta && !eta.eta && <span className="row-detail">{formatEta(eta).label}</span>}
               </span>
@@ -44,9 +45,9 @@ export default function StopSheet({ stop, onClose }) {
           )
         })}
       </ul>
-      {cards.length > SHOWN && <p className="row-detail">and {cards.length - SHOWN} more routes</p>}
+      {cards.length > SHOWN && <p className="row-detail">{t('stop.moreRoutes', { n: cards.length - SHOWN })}</p>}
       <Link className="button" to={`/stop/${stop.co}/${stop.stopId}`}>
-        Open stop
+        {t('stop.open')}
       </Link>
     </section>
   )

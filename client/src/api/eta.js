@@ -1,3 +1,5 @@
+import { getLang, locale, t } from '../i18n/index.js'
+
 const KMB = 'https://data.etabus.gov.hk/v1/transport/kmb'
 const CTB = 'https://rt.data.gov.hk/v2/transport/citybus'
 
@@ -10,6 +12,9 @@ export function etaUrl({ co, stopId, route, serviceType }) {
     : `${CTB}/eta/ctb/${stopId}/${route}`
 }
 
+// The operators give each note and destination in all three languages.
+const inLang = (e, field) => e[`${field}_${getLang()}`] || e[`${field}_en`]
+
 export function normaliseEtas(co, json, bound) {
   return json.data
     .filter((e) => e.dir === bound)
@@ -18,26 +23,31 @@ export function normaliseEtas(co, json, bound) {
       route: e.route,
       bound: e.dir,
       seq: e.seq,
-      destination: e.dest_en,
+      destination: inLang(e, 'dest') || '',
       etaSeq: e.eta_seq,
       eta: e.eta || null,
-      remark: e.rmk_en || '',
+      remark: inLang(e, 'rmk') || '',
+      // The English note decides this, so it holds in every language.
+      scheduled: /scheduled/i.test(e.rmk_en ?? ''),
     }))
 }
 
+// Falls back to the note's own text for times that were not built from the operators' data.
+export const isScheduled = (eta) => eta.scheduled ?? /scheduled/i.test(eta.remark)
+
 export function formatEta(eta, now) {
-  if (!eta?.eta) return { label: eta?.remark || 'No buses scheduled', minutes: null }
+  if (!eta?.eta) return { label: eta?.remark || t('eta.none'), minutes: null }
   const minutes = Math.max(Math.ceil((Date.parse(eta.eta) - now) / 60000), 0)
-  return { label: minutes ? `${minutes} min` : 'Now', minutes }
+  return { label: minutes ? t('eta.min', { n: minutes }) : t('eta.now'), minutes }
 }
 
-const clock = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Hong_Kong',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
-export const formatClock = (iso) => clock.format(new Date(iso))
+export const formatClock = (iso) =>
+  new Intl.DateTimeFormat(locale(), {
+    timeZone: 'Asia/Hong_Kong',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(iso))
 
 async function getJson(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(15000) })

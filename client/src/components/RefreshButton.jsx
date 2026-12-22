@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { requestRefresh } from '../lib/refresh.js'
+import { t } from '../i18n/index.js'
 
 export default function RefreshButton() {
   const [busy, setBusy] = useState(false)
@@ -14,8 +15,8 @@ export default function RefreshButton() {
     <button
       type="button"
       className="button icon-button"
-      aria-label="Refresh"
-      title="Refresh"
+      aria-label={t('common.refresh')}
+      title={t('common.refresh')}
       aria-busy={busy}
       onClick={refresh}
     >

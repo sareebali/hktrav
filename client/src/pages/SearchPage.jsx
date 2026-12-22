@@ -14,13 +14,19 @@ import { useFavourites } from '../hooks/useFavourites.js'
 import { useRecentSearches } from '../hooks/useRecentSearches.js'
 import { useRouteList } from '../hooks/useRouteList.js'
 import { describe, usePlaceSearch } from '../hooks/usePlaceSearch.js'
+import { t } from '../i18n/index.js'
+import { useLocalNames } from '../hooks/useLocalNames.js'
 
 const routeItem = (r) => ({
   key: variantKey(r),
   to: `/route/${r.co}/${r.route}/${r.bound}/${r.serviceType}`,
   number: r.route,
   title: `${r.origin} → ${r.destination}`,
-  detail: r.via ? `Stops at ${r.via}` : r.serviceType === 1 ? null : 'Special',
+  detail: r.via
+    ? t('search.stopsAt', { via: r.via })
+    : r.serviceType === 1
+      ? null
+      : t('search.special'),
   operator: r.operator,
 })
 
@@ -28,7 +34,7 @@ const savedItem = (f) => ({
   key: f.id,
   to: `/route/${f.co}/${f.route}/${f.bound}/${f.serviceType}?stop=${f.seq}`,
   number: f.route,
-  title: `to ${f.destination}`,
+  title: t('route.to', { destination: f.destination }),
   detail: f.stopName,
   operator: f.operator,
 })
@@ -37,7 +43,9 @@ const stopItem = (s) => ({
   key: `${s.co}|${s.stopId}`,
   to: `/stop/${s.co}/${s.stopId}`,
   title: s.name,
-  detail: s.towards?.length ? `Towards ${s.towards.join(', ')}` : 'Bus stop',
+  detail: s.towards?.length
+    ? t('search.towards', { list: s.towards.join(', ') })
+    : t('search.busStop'),
   location: { name: s.name, lat: s.lat, lng: s.lng },
 })
 
@@ -60,6 +68,7 @@ export default function SearchPage() {
   const [active, setActive] = useState(-1)
   const recent = useRecentSearches()
   const favourites = useFavourites()
+  const savedBuses = useLocalNames(favourites.items)
   const routeList = useRouteList()
   const q = text.trim()
 
@@ -80,8 +89,8 @@ export default function SearchPage() {
   const waiting = Boolean(q) && !found && !failed
 
   let sections = [
-    ['Recent', recent.items],
-    ['Saved buses', favourites.items.map(savedItem)],
+    ['recent', recent.items],
+    ['savedBuses', savedBuses.map(savedItem)],
   ]
   if (q) {
     const local = routeList.filter((r) => r.route.startsWith(q.toUpperCase())).slice(0, 20)
@@ -91,15 +100,15 @@ export default function SearchPage() {
       [[], []],
     )
     sections = [
-      ['Routes', direct.map(routeItem)],
-      ['Stops', (found?.stops ?? []).filter((s) => s.lat !== null).map(stopItem)],
-      ['Places', placeSearch.places.map(placeItem)],
-      ['Routes passing these stops', passing.map(routeItem)],
+      ['routes', direct.map(routeItem)],
+      ['stops', (found?.stops ?? []).filter((s) => s.lat !== null).map(stopItem)],
+      ['places', placeSearch.places.map(placeItem)],
+      ['passing', passing.map(routeItem)],
     ]
   }
   if (pick) {
-    sections = sections.map(([heading, items]) => [
-      heading,
+    sections = sections.map(([id, items]) => [
+      id,
       items
         .filter((item) => item.location)
         .map((item) => {
@@ -127,13 +136,13 @@ export default function SearchPage() {
     }
   }
 
-  const noun = pick ? 'Stop or place' : 'Route, destination, stop or place'
+  const noun = pick ? t('search.stopOrPlace') : t('search.everything')
   return (
     <>
       <MapPane />
       <div className="search-field">
         <label className="visually-hidden" htmlFor="search">
-          {pick ? 'Choose a location' : 'Search route, place or stop'}
+          {pick ? t('search.choose') : t('search.triggerLabel')}
         </label>
         <input
           id="search"
@@ -156,21 +165,21 @@ export default function SearchPage() {
         <Brand />
       </div>
 
-      <div id="results" role="listbox" aria-label="Results">
+      <div id="results" role="listbox" aria-label={t('search.results')}>
         {sections.map(
-          ([heading, items]) =>
+          ([id, items]) =>
             items.length > 0 && (
-              <section key={heading}>
+              <section key={id}>
                 <div className="section-head">
-                  <h2>{heading}</h2>
-                  {heading === 'Recent' && (
+                  <h2>{t(`search.${id}`)}</h2>
+                  {id === 'recent' && (
                     <button
                       type="button"
                       className="text-button"
-                      aria-label="Clear recent searches"
+                      aria-label={t('search.clearLabel')}
                       onClick={recent.clear}
                     >
-                      Clear
+                      {t('search.clear')}
                     </button>
                   )}
                 </div>
@@ -178,7 +187,7 @@ export default function SearchPage() {
                   {items.map((item) => {
                     const index = results.indexOf(item)
                     return (
-                      <li key={item.key} className={heading === 'Recent' ? 'removable' : undefined}>
+                      <li key={item.key} className={id === 'recent' ? 'removable' : undefined}>
                         <Link
                           id={`result-${index}`}
                           className="row-link result"
@@ -195,9 +204,11 @@ export default function SearchPage() {
                           </span>
                           {item.operator ? <OperatorBadge operator={item.operator} /> : <span />}
                         </Link>
-                        {heading === 'Recent' && (
+                        {id === 'recent' && (
                           <RemoveButton
-                            label={`Remove ${[item.number, item.title].filter(Boolean).join(' ')} from recent`}
+                            label={t('search.removeRecent', {
+                              name: [item.number, item.title].filter(Boolean).join(' '),
+                            })}
                             onClick={() => recent.remove(item.key)}
                           />
                         )}
@@ -209,27 +220,21 @@ export default function SearchPage() {
             ),
         )}
       </div>
-      {placeSearch.places.length > 0 && (
-        <p className="credit">Places from Overture Maps and OpenStreetMap</p>
-      )}
+      {placeSearch.places.length > 0 && <p className="credit">{t('search.credit')}</p>}
 
       {(waiting || (placing && !failed)) && !results.length && <Skeleton />}
       {waiting && results.length > 0 && (
         <p className="stale">
-          <Spinner /> Searching stops…
+          <Spinner /> {t('search.searchingStops')}
         </p>
       )}
       {failed && !results.length && (
-        <ErrorState message="Search isn’t responding." onRetry={server.retry} />
+        <ErrorState message={t('search.noResponse')} onRetry={server.retry} />
       )}
-      {failed && results.length > 0 && (
-        <p className="stale">Showing route numbers only; search isn’t responding.</p>
-      )}
-      {placesFailed && <p className="stale">Places couldn’t be searched just now.</p>}
+      {failed && results.length > 0 && <p className="stale">{t('search.routeNumbersOnly')}</p>}
+      {placesFailed && <p className="stale">{t('search.placesFailed')}</p>}
       {found && !placing && !results.length && (
-        <EmptyState>
-          No {pick ? 'stops or places' : 'routes, stops or places'} match “{q}”.
-        </EmptyState>
+        <EmptyState>{t(pick ? 'search.noMatchPick' : 'search.noMatch', { q })}</EmptyState>
       )}
     </>
   )

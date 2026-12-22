@@ -15,6 +15,7 @@ import { useOnRefresh } from '../lib/refresh.js'
 import { dropRepeats, groupByRoute, nearbyDots, sortCards } from '../lib/nearby.js'
 import { load, save } from '../lib/storage.js'
 import { readVisits } from '../lib/visits.js'
+import { t } from '../i18n/index.js'
 
 const CACHE = 'nearby:v1'
 const PAGE = 20
@@ -73,41 +74,41 @@ export default function NearbyPage() {
     <>
       <MapPane {...map} />
       <div className="toolbar">
-        <h1>{chosen ? `Near ${name || 'this point'}` : 'Buses near you'}</h1>
+        <h1>{chosen ? t('nearby.near', { name: name || t('nearby.thisPoint') }) : t('nearby.title')}</h1>
         <div className="actions">
           {chosen && (
             <Link className="button" to="/">
-              Use my location
+              {t('nearby.useMine')}
             </Link>
           )}
           <Link className="button" to="/search?pick=nearby">
-            Change location
+            {t('nearby.change')}
           </Link>
         </div>
       </div>
       {off && (
         <div className="notice">
-          <p>We can&rsquo;t see your location. Turn it on, or look up where you are.</p>
+          <p>{t('nearby.off')}</p>
           <button type="button" className="button" onClick={geo.refresh}>
-            Use my location
+            {t('nearby.useMine')}
           </button>
           <Link className="button" to="/search?pick=nearby">
-            Search a place or stop
+            {t('nearby.searchPlace')}
           </Link>
         </div>
       )}
       {off && <LocationOff />}
       {nearby.error && (
-        <ErrorState message="Couldn’t load nearby stops." onRetry={nearby.retry} />
+        <ErrorState message={t('nearby.loadFailed')} onRetry={nearby.retry} />
       )}
       {old && (
         <p className="stale">
-          Saved results from {formatClock(cached.at)}{' '}
+          {t('nearby.cachedFrom', { time: formatClock(cached.at) })}{' '}
           {(geo.loading || nearby.loading) && <Spinner />}
         </p>
       )}
       {!stops && (geo.loading || nearby.loading) && <Skeleton />}
-      {stops && !cards.length && <EmptyState>No bus stops within 500 m.</EmptyState>}
+      {stops && !cards.length && <EmptyState>{t('nearby.none')}</EmptyState>}
 
       <StaleNotice live={live} />
       <ul className={live.stale ? 'rows is-stale' : 'rows'}>
@@ -117,7 +118,7 @@ export default function NearbyPage() {
             <li key={card.variantKey} onMouseEnter={hover} onFocus={hover}>
               <RouteCard
                 card={card}
-                detail={`${card.stop.distance} m walk`}
+                detail={t('common.walkMetres', { n: card.stop.distance })}
                 etas={live.byKey.get(targetKey(card))}
                 unavailable={Boolean(live.error)}
               />
@@ -128,7 +129,7 @@ export default function NearbyPage() {
       {hasMore && (
         <div className="notice" ref={more}>
           <button type="button" className="button" onClick={() => setCount((n) => n + PAGE)}>
-            Show more
+            {t('nearby.more')}
           </button>
         </div>
       )}

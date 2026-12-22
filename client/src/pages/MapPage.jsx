@@ -6,6 +6,7 @@ import StopSheet from '../components/StopSheet.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
+import { t } from '../i18n/index.js'
 
 // How far around the centre to load stops at each zoom; past this the map is too crowded.
 function radiusFor(zoom) {
@@ -49,7 +50,7 @@ export default function MapPage() {
   const you = here && {
     key: 'you',
     kind: chosen ? 'end' : 'you',
-    label: chosen ? params.get('name') || 'Chosen point' : 'You',
+    label: chosen ? params.get('name') || t('map.chosen') : t('common.you'),
     lat: here.lat,
     lng: here.lng,
   }
@@ -72,19 +73,19 @@ export default function MapPage() {
 
   return (
     <>
-      <h1 className="visually-hidden">{chosen ? `Map near ${params.get('name')}` : 'Map'}</h1>
+      <h1 className="visually-hidden">{chosen ? t('map.titleNear', { name: params.get('name') }) : t('map.title')}</h1>
       {geo.error && !chosen && (
         <div className="notice">
-          <p>We can&rsquo;t see your location. Turn it on, or look up where you are.</p>
+          <p>{t('nearby.off')}</p>
           <button type="button" className="button" onClick={geo.refresh}>
-            Use my location
+            {t('nearby.useMine')}
           </button>
           <Link className="button" to="/search?pick=nearby">
-            Search a place or stop
+            {t('nearby.searchPlace')}
           </Link>
         </div>
       )}
-      {nearby.error && <ErrorState message="Couldn’t load stops here." onRetry={nearby.retry} />}
+      {nearby.error && <ErrorState message={t('map.loadFailed')} onRetry={nearby.retry} />}
       <div className="map-explore">
         <LazyMap
           dots={dots}
@@ -95,10 +96,11 @@ export default function MapPage() {
         />
         {chosen ? (
           <p className="map-hint map-place">
-            Near {params.get('name') || 'this point'} · <Link to="/map">Use my location</Link>
+            {t('nearby.near', { name: params.get('name') || t('nearby.thisPoint') })} ·{' '}
+            <Link to="/map">{t('nearby.useMine')}</Link>
           </p>
         ) : (
-          centre && !radius && <p className="map-hint">Zoom in to see stops</p>
+          centre && !radius && <p className="map-hint">{t('map.zoomIn')}</p>
         )}
         {picked && (
           <StopSheet key={stopKey(picked)} stop={picked} onClose={() => setPicked(null)} />

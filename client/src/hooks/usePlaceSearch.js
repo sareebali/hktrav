@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useApi } from './useApi.js'
+import { kindName } from '../i18n/index.js'
 
 const PAUSE = 250
 const SAME_PLACE = 0.0008
@@ -60,8 +61,8 @@ export function usePlaceSearch(text, near) {
   }
 }
 
-// "fast_food_restaurant" reads as "Fast food restaurant".
-export const describe = (kind) =>
-  kind && kind !== 'address' && kind !== 'place'
-    ? kind[0].toUpperCase() + kind.slice(1).replace(/_/g, ' ')
-    : ''
+// "fast_food_restaurant" reads as "Fast food restaurant", or its Chinese name.
+export const describe = (kind) => {
+  if (!kind || kind === 'address' || kind === 'place') return ''
+  return kindName(kind) ?? kind[0].toUpperCase() + kind.slice(1).replace(/_/g, ' ')
+}

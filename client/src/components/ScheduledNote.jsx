@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { t } from '../i18n/index.js'
 
-export default function ScheduledNote({ label = 'Scheduled' }) {
+export default function ScheduledNote({ label = t('eta.scheduled') }) {
   const [open, setOpen] = useState(false)
   const [hover, setHover] = useState(false)
   // A tap also fires pointer events, which would cancel the click.
@@ -18,7 +19,7 @@ export default function ScheduledNote({ label = 'Scheduled' }) {
       </button>
       {(open || hover) && (
         <span className="scheduled-help" role="note">
-          From the timetable, not a tracked bus. It may come earlier or later.
+          {t('eta.scheduledHelp')}
         </span>
       )}
     </span>

@@ -1,13 +1,17 @@
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { setLang } from '../i18n/index.js'
 import {
   etaUrl,
   fetchStopEtas,
   formatClock,
   formatEta,
+  isScheduled,
   mergeEtas,
   normaliseEtas,
   targetKey,
 } from './eta.js'
+
+afterEach(() => setLang('en'))
 
 const entry = (over) => ({
   route: '1A',
@@ -42,6 +46,7 @@ test('keeps only the requested direction', () => {
       etaSeq: 1,
       eta: null,
       remark: 'x',
+      scheduled: false,
     },
   ])
 })
@@ -157,4 +162,46 @@ test.each(['citybus', 'kmb'])('keeps the other operator when %s fails', async (d
   })
   const byKey = await fetchStopEtas('KMB', 'S', [joint()])
   expect(byKey.get(targetKey(joint()))).toHaveLength(1)
+})
+
+test('takes the operator’s destination and note in the language chosen', () => {
+  const json = {
+    data: [
+      entry({
+        dest_tc: '尖沙咀碼頭',
+        dest_sc: '尖沙咀码头',
+        rmk_en: 'Scheduled Bus',
+        rmk_tc: '預定班次',
+        rmk_sc: '预定班次',
+      }),
+    ],
+  }
+  expect(normaliseEtas('KMB', json, 'O')[0]).toMatchObject({
+    destination: 'STAR FERRY',
+    remark: 'Scheduled Bus',
+  })
+  setLang('tc')
+  const [eta] = normaliseEtas('KMB', json, 'O')
+  expect(eta).toMatchObject({ destination: '尖沙咀碼頭', remark: '預定班次', scheduled: true })
+  setLang('sc')
+  expect(normaliseEtas('KMB', json, 'O')[0].remark).toBe('预定班次')
+  // A language the operator left blank shows its English.
+  setLang('tc')
+  expect(normaliseEtas('KMB', { data: [entry({ rmk_en: 'x' })] }, 'O')[0].remark).toBe('x')
+})
+
+test('recognises a scheduled time whatever the language', () => {
+  expect(isScheduled({ scheduled: true, remark: '預定班次' })).toBe(true)
+  expect(isScheduled({ scheduled: false, remark: 'Scheduled Bus' })).toBe(false)
+  expect(isScheduled({ remark: 'Scheduled Bus' })).toBe(true)
+})
+
+test('words countdowns and clock times in the language chosen', () => {
+  setLang('tc')
+  expect(formatEta(at(90), now)).toEqual({ label: '2 分鐘', minutes: 2 })
+  expect(formatEta(at(-30), now).label).toBe('即將抵達')
+  expect(formatEta(undefined, now).label).toBe('暫時沒有班次')
+  expect(formatClock('2026-12-13T19:10:00+08:00')).toBe('19:10')
+  setLang('sc')
+  expect(formatEta(at(90), now).label).toBe('2 分钟')
 })

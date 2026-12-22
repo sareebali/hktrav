@@ -6,6 +6,7 @@ import { useGeolocation } from '../hooks/useGeolocation.js'
 import { describe, usePlaceSearch } from '../hooks/usePlaceSearch.js'
 import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
 import { load, save } from '../lib/storage.js'
+import { t } from '../i18n/index.js'
 
 const RECENT = 'recentPlaces:v1'
 const KEEP = 5
@@ -45,7 +46,7 @@ function Row({ icon, title, detail, onClick, onRemove }) {
           {detail && <span className="row-detail">{detail}</span>}
         </span>
       </button>
-      {onRemove && <RemoveButton label={`Remove ${title} from recent`} onClick={onRemove} />}
+      {onRemove && <RemoveButton label={t('search.removeRecent', { name: title })} onClick={onRemove} />}
     </li>
   )
 }
@@ -87,7 +88,7 @@ export default function PlacePickerPage() {
     back(place)
   }
 
-  const label = end === 'from' ? 'Choose a start' : 'Where to?'
+  const label = end === 'from' ? t('picker.chooseStart') : t('picker.where')
   return (
     <>
       <div className="search-field">
@@ -104,7 +105,7 @@ export default function PlacePickerPage() {
           autoComplete="off"
           autoFocus
           placeholder={
-            end === 'from' ? 'Start from a place or address' : 'Search a place or address'
+            end === 'from' ? t('picker.startPlaceholder') : t('picker.destPlaceholder')
           }
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -119,8 +120,8 @@ export default function PlacePickerPage() {
               {end === 'from' && (
                 <Row
                   icon="here"
-                  title="Your location"
-                  detail="Where you are now"
+                  title={t('plan.yourLocation')}
+                  detail={t('plan.whereNow')}
                   onClick={() => back(null)}
                 />
               )}
@@ -137,14 +138,14 @@ export default function PlacePickerPage() {
             {recent.length > 0 && (
               <section>
                 <div className="section-head">
-                  <h2>Recent</h2>
+                  <h2>{t('picker.recent')}</h2>
                   <button
                     type="button"
                     className="text-button"
-                    aria-label="Clear recent places"
+                    aria-label={t('picker.clearLabel')}
                     onClick={() => keepRecent([])}
                   >
-                    Clear
+                    {t('search.clear')}
                   </button>
                 </div>
                 <ul className="rows">
@@ -163,17 +164,17 @@ export default function PlacePickerPage() {
             )}
           </>
         )}
-        {q.length === 1 && <p className="notice">Keep typing to see places.</p>}
+        {q.length === 1 && <p className="notice">{t('picker.keepTyping')}</p>}
         {waiting && !places.length && (
           <p className="notice">
             <Spinner />
           </p>
         )}
         {failed && !places.length && (
-          <p className="notice">Couldn’t look up places. Check your connection and try again.</p>
+          <p className="notice">{t('picker.failed')}</p>
         )}
         {q.length >= 2 && !waiting && !failed && places.length === 0 && (
-          <p className="notice">No places match “{q}”. Try a building, street or landmark.</p>
+          <p className="notice">{t('picker.none', { q })}</p>
         )}
         {places.length > 0 && (
           <>
@@ -188,7 +189,7 @@ export default function PlacePickerPage() {
                 />
               ))}
             </ul>
-            <p className="credit">Places from Overture Maps and OpenStreetMap</p>
+            <p className="credit">{t('search.credit')}</p>
           </>
         )}
       </div>

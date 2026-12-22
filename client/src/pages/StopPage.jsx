@@ -12,6 +12,7 @@ import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { dropRepeats } from '../lib/nearby.js'
 import { metres } from '../lib/nearestStop.js'
+import { t } from '../i18n/index.js'
 
 export default function StopPage() {
   const { co, stopId } = useParams()
@@ -21,8 +22,8 @@ export default function StopPage() {
   const cards = (stop?.routes ?? []).map((r) => ({ ...r, co: stop.co, stopId: stop.stopId }))
   const live = useLiveEtas(cards)
 
-  if (error?.status === 404) return <EmptyState>Stop not found.</EmptyState>
-  if (error) return <ErrorState message="Couldn’t load this stop." onRetry={retry} />
+  if (error?.status === 404) return <EmptyState>{t('stop.notFound')}</EmptyState>
+  if (error) return <ErrorState message={t('stop.loadFailed')} onRetry={retry} />
   if (!stop) return <Skeleton />
 
   const located = stop.lat !== null
@@ -38,12 +39,12 @@ export default function StopPage() {
       <div className="route-header">
         <h1>{stop.name}</h1>
         {located && geo.coords && (
-          <p className="row-detail">{Math.round(metres(geo.coords, stop))} m from you</p>
+          <p className="row-detail">{t('stop.fromYou', { n: Math.round(metres(geo.coords, stop)) })}</p>
         )}
         {near && (
           <div className="route-actions">
             <Link className="button" to={`/?${near}`}>
-              Buses near here
+              {t('stop.busesNear')}
             </Link>
           </div>
         )}
@@ -54,7 +55,7 @@ export default function StopPage() {
         </div>
       )}
       <StaleNotice live={live} />
-      {!cards.length && <EmptyState>No buses can be boarded here.</EmptyState>}
+      {!cards.length && <EmptyState>{t('stop.noBuses')}</EmptyState>}
       <ul className={live.stale ? 'rows is-stale' : 'rows'}>
         {dropRepeats(cards, live.byKey).map((card) => (
           <li key={`${variantKey(card)}|${card.seq}`}>

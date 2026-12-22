@@ -1,5 +1,6 @@
 import { formatClock } from '../api/eta.js'
 import { useNow } from '../hooks/useNow.js'
+import { t } from '../i18n/index.js'
 
 export default function StaleNotice({ live }) {
   const now = useNow()
@@ -7,8 +8,8 @@ export default function StaleNotice({ live }) {
   return (
     <p className="stale" role="alert">
       {live.error
-        ? `Couldn’t update. Times from ${formatClock(live.updatedAt)}.`
-        : `Updated ${Math.floor((now - live.updatedAt) / 60000)} min ago`}
+        ? t('eta.updateFailed', { time: formatClock(live.updatedAt) })
+        : t('eta.updatedAgo', { n: Math.floor((now - live.updatedAt) / 60000) })}
     </p>
   )
 }

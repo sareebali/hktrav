@@ -24,7 +24,9 @@ test('the top refresh button fetches live times again, spinning until they arriv
     return Response.json({ data: [] })
   })
   vi.stubGlobal('fetch', async (url) =>
-    url === '/api/notices' ? Response.json([]) : fetch(url),
+    url === '/api/notices' || url.startsWith('/api/names')
+      ? Response.json(url === '/api/notices' ? [] : { stops: {}, routes: {} })
+      : fetch(url),
   )
   window.history.pushState({}, '', '/saved')
   render(<App />)

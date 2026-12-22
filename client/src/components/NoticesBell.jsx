@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { apiGet } from '../api/client.js'
 import { useOnRefresh } from '../lib/refresh.js'
 import { useSeenNotice } from '../lib/seenNotices.js'
+import { t } from '../i18n/index.js'
 
 const EVERY = 5 * 60 * 1000
 
@@ -30,7 +31,7 @@ export default function NoticesBell() {
   const newest = useNewestNotice()
   const seen = useSeenNotice()
   const unread = Boolean(newest) && Date.parse(newest) > (seen ?? 0)
-  const label = unread ? 'Traffic notices, unread' : 'Traffic notices'
+  const label = unread ? t('notices.unread') : t('notices.title')
   return (
     <Link to="/notices" className="button icon-button bell" aria-label={label} title={label}>
       <svg viewBox="0 0 24 24" aria-hidden="true">

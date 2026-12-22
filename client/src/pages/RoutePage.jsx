@@ -15,6 +15,7 @@ import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { nearestStop } from '../lib/nearestStop.js'
 import { recordVisit } from '../lib/visits.js'
+import { t } from '../i18n/index.js'
 
 const link = (v) => `/route/${v.co}/${v.route}/${v.bound}/${v.serviceType}`
 
@@ -38,9 +39,9 @@ function RouteView() {
     recordVisit(loaded)
   }, [loaded])
 
-  if ([400, 404].includes(detail.error?.status)) return <EmptyState>Route not found.</EmptyState>
+  if ([400, 404].includes(detail.error?.status)) return <EmptyState>{t('route.notFound')}</EmptyState>
   if (detail.error) {
-    return <ErrorState message="Couldn’t load this route." onRetry={detail.retry} />
+    return <ErrorState message={t('route.loadFailed')} onRetry={detail.retry} />
   }
   const data = detail.data
   if (!data) return <Skeleton rows={6} />
@@ -82,7 +83,7 @@ function RouteView() {
   return (
     <>
       <h1 className="route-title">
-        <span className="route-number">{data.route}</span> to {data.destination}
+        <span className="route-number">{data.route}</span> {t('route.to', { destination: data.destination })}
       </h1>
       <div className="route-header">
         <div>
@@ -91,12 +92,12 @@ function RouteView() {
         <div className="route-actions">
           {reverse && (
             <Link className="button" to={link(reverse)} replace>
-              <span aria-hidden="true">⇄&nbsp;</span>To {data.origin}
+              <span aria-hidden="true">⇄&nbsp;</span>{t('route.reverse', { origin: data.origin })}
             </Link>
           )}
           {!desktop && (
             <button type="button" className="button" onClick={() => setMapOpen(true)}>
-              Map
+              {t('common.map')}
             </button>
           )}
           <button
@@ -105,12 +106,12 @@ function RouteView() {
             aria-expanded={timesOpen}
             onClick={() => setTimesOpen(!timesOpen)}
           >
-            Timetable
+            {t('route.timetable')}
           </button>
-          <ShareButton title={`${data.route} to ${data.destination}`} />
+          <ShareButton title={t('route.shareTitle', { route: data.route, destination: data.destination })} />
         </div>
         {sameWay.length > 1 && (
-          <nav className="segmented" aria-label="Variants">
+          <nav className="segmented" aria-label={t('route.variants')}>
             {sameWay.map((v) => (
               <Link
                 key={v.serviceType}
@@ -118,7 +119,7 @@ function RouteView() {
                 replace
                 aria-current={v.serviceType === data.serviceType ? 'page' : undefined}
               >
-                {v.serviceType === 1 ? 'Regular' : `Special ${v.serviceType}`}
+                {v.serviceType === 1 ? t('route.regular') : t('route.special', { n: v.serviceType })}
               </Link>
             ))}
           </nav>
@@ -130,7 +131,7 @@ function RouteView() {
       )}
       <MapPane {...map} />
       {!desktop && mapOpen && (
-        <Sheet label="Route map" onClose={() => setMapOpen(false)}>
+        <Sheet label={t('route.map')} onClose={() => setMapOpen(false)}>
           <LazyMap {...map} />
         </Sheet>
       )}

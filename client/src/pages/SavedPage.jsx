@@ -9,9 +9,12 @@ import Star from '../components/Star.jsx'
 import { useFavourites } from '../hooks/useFavourites.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
+import { t } from '../i18n/index.js'
+import { useLocalNames } from '../hooks/useLocalNames.js'
 
 export default function SavedPage() {
   const { items, move, remove } = useFavourites()
+  const named = useLocalNames(items)
   const live = useLiveEtas(items)
   const { places, remove: forget } = useSavedPlaces()
   const [dragged, setDragged] = useState(null)
@@ -26,12 +29,14 @@ export default function SavedPage() {
         dots={places.map((p) => ({ key: p.label, lat: p.lat, lng: p.lng, label: p.label }))}
       />
       <div className="toolbar">
-        <h1>Saved buses</h1>
+        <h1>{t('saved.title')}</h1>
       </div>
       {!items.length && (
         <EmptyState>
           <span>
-            Tap <Star /> Save on any stop to keep its buses here.
+            {t('saved.empty', { star: '{star}' })
+              .split('{star}')
+              .flatMap((part, i) => (i ? [<Star key="star" />, part] : [part]))}
           </span>
         </EmptyState>
       )}
@@ -49,7 +54,7 @@ export default function SavedPage() {
             }}
           >
             <RouteCard
-              card={item}
+              card={named[i]}
               etas={live.byKey.get(targetKey(item))}
               unavailable={Boolean(live.error)}
             />
@@ -57,28 +62,28 @@ export default function SavedPage() {
               <button
                 type="button"
                 className="button"
-                aria-label={`Move route ${item.route} up`}
+                aria-label={t('saved.moveUp', { route: item.route })}
                 disabled={i === 0}
                 onClick={() => move(item.id, -1)}
               >
-                Up
+                {t('common.up')}
               </button>
               <button
                 type="button"
                 className="button"
-                aria-label={`Move route ${item.route} down`}
+                aria-label={t('saved.moveDown', { route: item.route })}
                 disabled={i === items.length - 1}
                 onClick={() => move(item.id, 1)}
               >
-                Down
+                {t('common.down')}
               </button>
               <button
                 type="button"
                 className="button"
-                aria-label={`Remove route ${item.route}`}
+                aria-label={t('saved.removeRoute', { route: item.route })}
                 onClick={() => remove(item.id)}
               >
-                Remove
+                {t('common.remove')}
               </button>
             </div>
           </li>
@@ -86,7 +91,7 @@ export default function SavedPage() {
       </ul>
       {places.length > 0 && (
         <>
-          <h2>Saved places</h2>
+          <h2>{t('saved.places')}</h2>
           <ul className="rows">
             {places.map((place) => {
               const { lat, lng, label } = place
@@ -99,21 +104,21 @@ export default function SavedPage() {
                       className="button"
                       to={`/?${new URLSearchParams({ lat, lng, name: label })}`}
                     >
-                      Buses near here
+                      {t('stop.busesNear')}
                     </Link>
                     <Link
                       className="button"
                       to={`/plan?${new URLSearchParams({ toLat: lat, toLng: lng, toName: label })}`}
                     >
-                      Plan a trip here
+                      {t('saved.planHere')}
                     </Link>
                     <button
                       type="button"
                       className="button"
-                      aria-label={`Remove ${label}`}
+                      aria-label={t('saved.removePlace', { label })}
                       onClick={() => forget(label)}
                     >
-                      Remove
+                      {t('common.remove')}
                     </button>
                   </div>
                 </li>

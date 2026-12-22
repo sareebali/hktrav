@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { fitPoints, layers, styleUrl, toFeatures } from '../lib/mapLayers.js'
+import { t } from '../i18n/index.js'
 
 const HONG_KONG = [114.1694, 22.3193]
 const TAP = 44
@@ -183,7 +184,7 @@ export default function MapView({
     }
   }, [focused, fit])
 
-  if (broken) return <div className="map map-unavailable">Map unavailable</div>
+  if (broken) return <div className="map map-unavailable">{t('map.unavailable')}</div>
 
   const zoom = (direction) => mapRef.current?.[direction]({ animate: !reducedMotion() })
   return (
@@ -191,7 +192,7 @@ export default function MapView({
       <div ref={attach} className="map-canvas" />
       {credit === 'landsd' && (
         <div className="map-credit">
-          <img src="/credit/landsd.jpg" alt="Lands Department" width="20" height="20" />
+          <img src="/credit/landsd.jpg" alt={t('map.landsd')} width="20" height="20" />
           Map from Lands Department
         </div>
       )}
@@ -199,7 +200,7 @@ export default function MapView({
         <button
           type="button"
           className="map-control"
-          aria-label="Zoom in"
+          aria-label={t('map.zoomInLabel')}
           onClick={() => zoom('zoomIn')}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -209,7 +210,7 @@ export default function MapView({
         <button
           type="button"
           className="map-control"
-          aria-label="Zoom out"
+          aria-label={t('map.zoomOutLabel')}
           onClick={() => zoom('zoomOut')}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -220,7 +221,7 @@ export default function MapView({
           <button
             type="button"
             className="map-control"
-            aria-label="Show my location"
+            aria-label={t('map.locate')}
             onClick={onLocate}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">

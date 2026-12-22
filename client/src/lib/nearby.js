@@ -1,4 +1,5 @@
 import { targetKey, variantKey } from '../api/eta.js'
+import { t } from '../i18n/index.js'
 
 export function groupByRoute(stops) {
   const cards = new Map()
@@ -59,7 +60,7 @@ export function dropRepeats(cards, etasByKey) {
 
 export function nearbyDots(coords, stops, hovered = null) {
   const you = coords && [
-    { key: 'you', label: 'You', kind: 'you', lat: Number(coords.lat), lng: Number(coords.lng) },
+    { key: 'you', label: t('common.you'), kind: 'you', lat: Number(coords.lat), lng: Number(coords.lng) },
   ]
   return [
     ...(you ?? []),

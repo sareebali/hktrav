@@ -1,5 +1,6 @@
 import { formatEta } from '../api/eta.js'
 import { useNow } from '../hooks/useNow.js'
+import { t } from '../i18n/index.js'
 
 export function Countdown({ eta, small }) {
   const { label, minutes } = formatEta(eta, useNow())
@@ -8,7 +9,7 @@ export function Countdown({ eta, small }) {
   if (minutes === 0) return <span className={className}>{label}</span>
   return (
     <span className={className}>
-      {minutes} <span className="countdown-unit">min</span>
+      {minutes} <span className="countdown-unit">{t('eta.unit')}</span>
     </span>
   )
 }

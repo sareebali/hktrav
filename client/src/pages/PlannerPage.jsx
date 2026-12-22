@@ -15,11 +15,12 @@ import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
 import { useWalks } from '../hooks/useWalks.js'
 import { PaneContext } from '../lib/pane.js'
+import { t } from '../i18n/index.js'
 function readEnd(params, end) {
   const lat = Number(params.get(`${end}Lat`) || NaN)
   const lng = Number(params.get(`${end}Lng`) || NaN)
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
-  return { lat, lng, name: params.get(`${end}Name`) || 'Chosen point' }
+  return { lat, lng, name: params.get(`${end}Name`) || t('map.chosen') }
 }
 
 const firstBus = ({ legs: [leg] }) => ({
@@ -35,7 +36,7 @@ export default function PlannerPage() {
   const chosenFrom = readEnd(params, 'from')
   const to = readEnd(params, 'to')
   const geo = useGeolocation({ enabled: !chosenFrom })
-  const from = chosenFrom ?? (geo.coords && { ...geo.coords, name: 'Your location' })
+  const from = chosenFrom ?? (geo.coords && { ...geo.coords, name: t('plan.yourLocation') })
   const saved = useSavedPlaces()
   const pane = useContext(PaneContext)
 
@@ -110,27 +111,31 @@ export default function PlannerPage() {
     <>
       <MapPane {...map} />
       <div className="toolbar">
-        <h1>Plan a trip</h1>
+        <h1>{t('plan.title')}</h1>
       </div>
       <div className="planner-ends">
-        {field('from', 'From', from?.name ?? (geo.loading ? 'Finding you…' : 'Choose a start'))}
-        {field('to', 'To', to?.name ?? 'Choose a destination')}
+        {field(
+          'from',
+          t('plan.from'),
+          from?.name ?? (geo.loading ? t('plan.finding') : t('plan.chooseStart')),
+        )}
+        {field('to', t('plan.to'), to?.name ?? t('plan.chooseDestination'))}
         <button
           type="button"
           className="button"
-          aria-label="Swap from and to"
+          aria-label={t('plan.swapLabel')}
           disabled={!from && !to}
           onClick={() => setEnds(to, from)}
         >
-          Swap
+          {t('plan.swap')}
         </button>
       </div>
       <LeaveTime at={at} onChange={setAt} />
       {saved.places.length > 0 && (
-        <div className="places" role="group" aria-label="Saved places">
+        <div className="places" role="group" aria-label={t('plan.savedPlaces')}>
           {saved.places.map((p) => (
             <button key={p.label} type="button" className="button" onClick={() => setEnds(from, p)}>
-              To {p.label}
+              {t('plan.toLabel', { label: p.label })}
             </button>
           ))}
         </div>
@@ -141,14 +146,14 @@ export default function PlannerPage() {
             type="button"
             className="button"
             aria-pressed={Boolean(savedTo)}
-            aria-label={`${savedTo ? 'Saved' : 'Save'} ${to.name}`}
+            aria-label={t(savedTo ? 'plan.savedLabel' : 'plan.saveLabel', { name: to.name })}
             onClick={() =>
               savedTo
                 ? saved.remove(savedTo.label)
                 : saved.save({ label: to.name, name: to.name, lat: to.lat, lng: to.lng })
             }
           >
-            {savedTo ? 'Saved' : 'Save'}
+            {savedTo ? t('common.saved') : t('common.save')}
           </button>
         </div>
       )}
@@ -160,18 +165,18 @@ export default function PlannerPage() {
       {path && (
         <>
           {plan.loading && <Skeleton />}
-          {plan.error && <ErrorState message="Couldn’t plan this trip." onRetry={plan.retry} />}
+          {plan.error && <ErrorState message={t('plan.loadFailed')} onRetry={plan.retry} />}
           {walkOnly && (
             <p className="notice">
-              You’re close enough to walk: about {walkOnly.minutes} min (
-              {Math.round(walkOnly.metres)} m).
+              {t('plan.walkEnough', {
+                minutes: walkOnly.minutes,
+                metres: Math.round(walkOnly.metres),
+              })}
             </p>
           )}
           {journeys && !journeys.length && !walkOnly && (
             <EmptyState>
-              {at
-                ? 'No buses that run at that time make this trip within walking distance. Try another time, or a nearby landmark.'
-                : 'No buses running now make this trip within walking distance. Try again later, or a nearby landmark.'}
+              {at ? t('plan.noneAt') : t('plan.noneNow')}
             </EmptyState>
           )}
           <StaleNotice live={live} />
@@ -189,7 +194,7 @@ export default function PlannerPage() {
                     {etas &&
                       (etas[0]?.eta ? (
                         <span className="journey-next">
-                          Next {journey.legs[0].route} <Countdown eta={etas[0]} small />
+                          {t('plan.next', { route: journey.legs[0].route })} <Countdown eta={etas[0]} small />
                         </span>
                       ) : (
                         <span className="journey-next journey-next-none">

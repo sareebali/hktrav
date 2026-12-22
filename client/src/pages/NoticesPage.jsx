@@ -6,19 +6,23 @@ import Skeleton from '../components/Skeleton.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useOnRefresh } from '../lib/refresh.js'
 import { markSeen } from '../lib/seenNotices.js'
+import { locale, t } from '../i18n/index.js'
 
-const when = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Hong_Kong',
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-})
+const when = () =>
+  new Intl.DateTimeFormat(locale(), {
+    timeZone: 'Asia/Hong_Kong',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
 
 export default function NoticesPage() {
   const { data, error, retry } = useApi('/api/notices')
   useOnRefresh(retry)
   const newest = data?.[0]?.time
+  const format = when()
 
   useEffect(() => {
     if (newest) markSeen(newest)
@@ -28,16 +32,16 @@ export default function NoticesPage() {
     <>
       <MapPane />
       <div className="toolbar">
-        <h1>Traffic notices</h1>
+        <h1>{t('notices.title')}</h1>
       </div>
-      {error && <ErrorState message="Couldn’t load traffic notices." onRetry={retry} />}
+      {error && <ErrorState message={t('notices.loadFailed')} onRetry={retry} />}
       {!data && !error && <Skeleton />}
-      {data && !data.length && <EmptyState>No traffic notices right now.</EmptyState>}
+      {data && !data.length && <EmptyState>{t('notices.none')}</EmptyState>}
       <ul className="rows">
         {data?.map((n) => (
           <li key={n.id} className="notice-item">
             <time className="row-detail" dateTime={n.time}>
-              {when.format(new Date(n.time))}
+              {format.format(new Date(n.time))}
             </time>
             {n.body.startsWith(n.title) ? (
               <p>{n.body}</p>

@@ -26,3 +26,17 @@
   --radius: 6px;
   --tap: 44px;
 }
+
+/* Latin letters and digits stay in the app font; Chinese falls through to a font that has the
+   right glyph shapes for Hong Kong or for simplified writing. */
+:root:lang(zh-HK) {
+  --font:
+    'Atkinson Hyperlegible Next Variable', 'PingFang HK', 'Noto Sans HK', 'Noto Sans CJK HK',
+    'Microsoft JhengHei', system-ui, sans-serif;
+}
+
+:root:lang(zh-CN) {
+  --font:
+    'Atkinson Hyperlegible Next Variable', 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC',
+    'Microsoft YaHei', system-ui, sans-serif;
+}

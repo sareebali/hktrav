@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { formatClock, targetKey } from '../api/eta.js'
+import { formatClock, isScheduled, targetKey } from '../api/eta.js'
 import { useFavourites } from '../hooks/useFavourites.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { Countdown } from './Countdown.jsx'
@@ -8,6 +8,7 @@ import ScheduledNote from './ScheduledNote.jsx'
 import Spinner from './Spinner.jsx'
 import StaleNotice from './StaleNotice.jsx'
 import Star from './Star.jsx'
+import { t } from '../i18n/index.js'
 
 function StopDetail({ variant, stop }) {
   const target = {
@@ -36,16 +37,16 @@ function StopDetail({ variant, stop }) {
               {stop.partnerStopId && eta && (
                 <OperatorBadge operator={eta.co} />
               )}
-              {eta?.eta && /scheduled/i.test(eta.remark) && <ScheduledNote />}
+              {eta?.eta && isScheduled(eta) && <ScheduledNote />}
             </span>
           ))
         ) : (
           <span className="countdown-remark">
             {live.error ? (
-              'Times unavailable'
+              t('eta.unavailable')
             ) : (
               <>
-                <Spinner /> Loading times…
+                <Spinner /> {t('eta.loading')}
               </>
             )}
           </span>
@@ -54,14 +55,16 @@ function StopDetail({ variant, stop }) {
       <StaleNotice live={live} />
       {live.error && (
         <button type="button" className="button" onClick={live.refresh}>
-          Retry
+          {t('common.retry')}
         </button>
       )}
-      <p>{stop.fare === null ? 'Fare not available' : `Fare from here $${stop.fare.toFixed(1)}`}</p>
+      <p>
+        {stop.fare === null ? t('route.fareNone') : t('route.fareFrom', { fare: stop.fare.toFixed(1) })}
+      </p>
       <div className="route-actions">
         <button type="button" className="button" aria-pressed={saved} onClick={toggle}>
           <Star filled={saved} />
-          {saved ? 'Saved' : 'Save'}
+          {saved ? t('common.saved') : t('common.save')}
         </button>
         {stop.lat !== null && (
           <a
@@ -70,7 +73,7 @@ function StopDetail({ variant, stop }) {
             target="_blank"
             rel="noreferrer"
           >
-            Walk here
+            {t('route.walkHere')}
           </a>
         )}
       </div>
@@ -102,7 +105,7 @@ export default function StopTimeline({ variant, stops, expanded, onExpand }) {
               onClick={() => onExpand(stop.seq)}
             >
               <span className="stop-seq">{stop.seq}</span>
-              <span>{stop.name ?? 'Unnamed stop'}</span>
+              <span>{stop.name ?? t('route.unnamedStop')}</span>
             </button>
             {open && <StopDetail variant={variant} stop={stop} />}
           </li>

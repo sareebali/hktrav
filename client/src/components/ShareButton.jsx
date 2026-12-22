@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '../i18n/index.js'
 
 export default function ShareButton({ title }) {
   const [note, setNote] = useState(null)
@@ -14,17 +15,17 @@ export default function ShareButton({ title }) {
     try {
       if (navigator.share) return await navigator.share({ title, url })
       await navigator.clipboard.writeText(url)
-      setNote('Link copied')
+      setNote(t('common.linkCopied'))
     } catch (err) {
       // Closing the share menu is not a failure.
-      if (err.name !== 'AbortError') setNote('Couldn’t share the link')
+      if (err.name !== 'AbortError') setNote(t('common.shareFailed'))
     }
   }
 
   return (
     <>
       <button type="button" className="button" onClick={share}>
-        Share
+        {t('common.share')}
       </button>
       <span className="toast" role="status">
         {note}

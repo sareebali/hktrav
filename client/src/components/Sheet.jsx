@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { t } from '../i18n/index.js'
 
 export default function Sheet({ label, onClose, children }) {
   const dialog = useRef(null)
@@ -10,7 +11,7 @@ export default function Sheet({ label, onClose, children }) {
     <dialog ref={dialog} className="map-sheet" aria-label={label} onClose={onClose}>
       {children}
       <button type="button" className="button" onClick={onClose}>
-        Close
+        {t('common.close')}
       </button>
     </dialog>
   )
