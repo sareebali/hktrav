@@ -162,7 +162,11 @@ export async function findPlaces(db, text, near, lang = 'en') {
   }
   const osm = outside.value ?? []
   const kept = (own.value ?? []).filter((place) => !misplaced(place, osm))
-  const places = merge([...kept, ...osm]).map(({ copies, english, ...place }) => place)
+  const places = merge([...kept, ...osm])
+  for (const place of places) {
+    delete place.copies
+    delete place.english
+  }
   if (!places.length && [own, outside].some((r) => r.status === 'rejected')) {
     throw new Error('place lookup failed')
   }

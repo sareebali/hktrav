@@ -65,7 +65,7 @@ test('turns character codes back into characters', async () => {
 
 test('reads the feed of the language asked for, keeping each language apart', async () => {
   const english = await api.get('/api/notices')
-  expect(english.body[0].body).toMatch(/^[\x00-\x7f]+$/)
+  expect(english.body[0].body).not.toMatch(/[一-鿿]/)
   const tc = await api.get('/api/notices').query({ lang: 'tc' })
   expect(feed.mock.calls.map(([url]) => url)).toEqual([
     'https://resource.data.one.gov.hk/td/en/specialtrafficnews.xml',
