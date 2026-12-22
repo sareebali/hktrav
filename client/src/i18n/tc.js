@@ -1,6 +1,10 @@
 export default {
-  'lang.label': '語言',
-  'lang.switchTo': '語言：{name}。切換至{next}',
+  'settings.title': '設定',
+  'settings.language': '語言',
+  'settings.theme': '主題',
+  'theme.system': '跟隨系統',
+  'theme.light': '淺色',
+  'theme.dark': '深色',
 
   'nav.main': '主選單',
   'nav.nearby': '附近',

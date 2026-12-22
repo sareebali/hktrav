@@ -77,3 +77,35 @@ test('no page scrolls sideways', async ({ page }) => {
     expect(await sideways(page), path).toBeLessThanOrEqual(0)
   }
 })
+
+test.describe('on a phone set to Hong Kong Chinese', () => {
+  test.use({ locale: 'zh-HK' })
+
+  test('opens in traditional Chinese, with bus times in Chinese', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-HK')
+    await expect(page.getByRole('link', { name: '附近' })).toBeVisible()
+    const card = page.getByRole('link', { name: /往/ }).filter({ hasText: '步行' }).first()
+    await expect(card).toBeVisible()
+    await expect(card.locator('.countdown, .countdown-remark').first()).toContainText(
+      /分鐘|即將|班次|\d/,
+    )
+  })
+
+  test('a route page shows Chinese stop names and the timetable days', async ({ page }) => {
+    await page.goto('/route/KMB/1A/O/1')
+    await expect(page.locator('.stop-button[aria-expanded="true"]')).toContainText(/[一-鿿]/)
+    await page.getByRole('button', { name: '時間表' }).click()
+    await expect(page.getByRole('heading', { name: '星期六' })).toBeVisible()
+  })
+
+  test('the language is chosen in settings and remembered', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: '設定' }).click()
+    await page.getByRole('button', { name: 'English' }).click()
+    await expect(page.getByRole('link', { name: 'Nearby' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('link', { name: 'Nearby' })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  })
+})

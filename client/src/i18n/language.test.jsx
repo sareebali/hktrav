@@ -14,23 +14,26 @@ afterEach(() => {
   window.history.pushState({}, '', '/')
 })
 
-test('the language button cycles English, traditional and simplified and renames the tabs', () => {
+test('choosing a language in the settings renames the tabs and marks the page', () => {
   window.history.pushState({}, '', '/saved')
   render(<App />)
   const tabs = () => screen.getByRole('navigation', { name: /Main|主/ }).textContent
   expect(tabs()).toBe('NearbyMapSavedPlan')
   expect(document.documentElement.lang).toBe('en')
 
-  fireEvent.click(screen.getByRole('button', { name: /Language: English/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  fireEvent.click(screen.getByRole('button', { name: '繁體中文' }))
   expect(tabs()).toBe('附近地圖已儲存規劃')
   expect(document.documentElement.lang).toBe('zh-HK')
   expect(screen.getByRole('link', { name: '搜尋路線、地點或巴士站' })).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: /語言：繁體中文/ }))
+  fireEvent.click(screen.getByRole('button', { name: '設定' }))
+  fireEvent.click(screen.getByRole('button', { name: '简体中文' }))
   expect(tabs()).toBe('附近地图已保存规划')
   expect(document.documentElement.lang).toBe('zh-CN')
 
-  fireEvent.click(screen.getByRole('button', { name: /语言：简体中文/ }))
+  fireEvent.click(screen.getByRole('button', { name: '设置' }))
+  fireEvent.click(screen.getByRole('button', { name: 'English' }))
   expect(tabs()).toBe('NearbyMapSavedPlan')
 })
 

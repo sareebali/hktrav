@@ -1,6 +1,10 @@
 export default {
-  'lang.label': 'Language',
-  'lang.switchTo': 'Language: {name}. Switch to {next}',
+  'settings.title': 'Settings',
+  'settings.language': 'Language',
+  'settings.theme': 'Theme',
+  'theme.system': 'System',
+  'theme.light': 'Light',
+  'theme.dark': 'Dark',
 
   'nav.main': 'Main',
   'nav.nearby': 'Nearby',

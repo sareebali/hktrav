@@ -6,8 +6,7 @@ import { usePullToRefresh } from '../lib/pull.js'
 import Brand from './Brand.jsx'
 import NoticesBell from './NoticesBell.jsx'
 import RefreshButton from './RefreshButton.jsx'
-import LanguageToggle from './LanguageToggle.jsx'
-import ThemeToggle from './ThemeToggle.jsx'
+import SettingsMenu from './SettingsMenu.jsx'
 import { t } from '../i18n/index.js'
 
 export default function AppShell() {
@@ -26,8 +25,7 @@ export default function AppShell() {
           <Brand />
           <NoticesBell />
           <RefreshButton />
-          <LanguageToggle />
-          <ThemeToggle />
+          <SettingsMenu />
         </header>
       )}
       <main>
@@ -40,7 +38,9 @@ export default function AppShell() {
           {t('nav.nearby')}
         </NavLink>
         {!desktop && (
-          <NavLink to={{ pathname: '/map', search: pathname === '/' ? search : '' }}>{t('nav.map')}</NavLink>
+          <NavLink to={{ pathname: '/map', search: pathname === '/' ? search : '' }}>
+            {t('nav.map')}
+          </NavLink>
         )}
         <NavLink to="/saved">{t('nav.saved')}</NavLink>
         <NavLink to="/plan">{t('nav.plan')}</NavLink>

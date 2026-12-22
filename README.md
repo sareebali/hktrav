@@ -1,6 +1,6 @@
 # HKTrav
 
-Live bus times for Hong Kong: KMB, Long Win and Citybus. Mobile-first web app, English only.
+Live bus times for Hong Kong: KMB, Long Win and Citybus. Mobile-first web app in English, Traditional Chinese and Simplified Chinese.
 
 - Buses near you by route or by stop, with countdowns and a map
 - Search by route number, destination, stop name, building or landmark
