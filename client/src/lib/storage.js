@@ -8,6 +8,10 @@ export function load(key, fallback, valid = () => true) {
   }
 }
 
+// A list whose entries are all objects; one stray null would otherwise break the page that reads it.
+export const isList = (value) =>
+  Array.isArray(value) && value.every((item) => item && typeof item === 'object')
+
 export function save(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value))

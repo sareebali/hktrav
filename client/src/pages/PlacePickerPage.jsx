@@ -5,7 +5,7 @@ import Spinner from '../components/Spinner.jsx'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { describe, usePlaceSearch } from '../hooks/usePlaceSearch.js'
 import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
-import { load, save } from '../lib/storage.js'
+import { isList, load, save } from '../lib/storage.js'
 import { t } from '../i18n/index.js'
 
 const RECENT = 'recentPlaces:v1'
@@ -46,7 +46,9 @@ function Row({ icon, title, detail, onClick, onRemove }) {
           {detail && <span className="row-detail">{detail}</span>}
         </span>
       </button>
-      {onRemove && <RemoveButton label={t('search.removeRecent', { name: title })} onClick={onRemove} />}
+      {onRemove && (
+        <RemoveButton label={t('search.removeRecent', { name: title })} onClick={onRemove} />
+      )}
     </li>
   )
 }
@@ -56,7 +58,7 @@ export default function PlacePickerPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const saved = useSavedPlaces()
-  const [recent, setRecent] = useState(() => load(RECENT, [], Array.isArray))
+  const [recent, setRecent] = useState(() => load(RECENT, [], isList))
   const keepRecent = (next) => {
     save(RECENT, next)
     setRecent(next)
@@ -91,6 +93,7 @@ export default function PlacePickerPage() {
   const label = end === 'from' ? t('picker.chooseStart') : t('picker.where')
   return (
     <>
+      <h1 className="visually-hidden">{label}</h1>
       <div className="search-field">
         <label className="visually-hidden" htmlFor="place">
           {label}
@@ -104,9 +107,7 @@ export default function PlacePickerPage() {
           inputMode="search"
           autoComplete="off"
           autoFocus
-          placeholder={
-            end === 'from' ? t('picker.startPlaceholder') : t('picker.destPlaceholder')
-          }
+          placeholder={end === 'from' ? t('picker.startPlaceholder') : t('picker.destPlaceholder')}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && navigate(-1)}
@@ -170,9 +171,7 @@ export default function PlacePickerPage() {
             <Spinner />
           </p>
         )}
-        {failed && !places.length && (
-          <p className="notice">{t('picker.failed')}</p>
-        )}
+        {failed && !places.length && <p className="notice">{t('picker.failed')}</p>}
         {q.length >= 2 && !waiting && !failed && places.length === 0 && (
           <p className="notice">{t('picker.none', { q })}</p>
         )}

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { apiGet } from '../api/client.js'
-import { load, save } from '../lib/storage.js'
+import { isList, load, save } from '../lib/storage.js'
 
 const KEY = 'routes:v3'
 const DAY = 24 * 60 * 60 * 1000
 
 export function useRouteList() {
-  const [cache, setCache] = useState(() => load(KEY, null, (c) => Array.isArray(c.routes)))
+  const [cache, setCache] = useState(() => load(KEY, null, (c) => isList(c.routes)))
 
   useEffect(() => {
     if (cache && Date.now() - cache.at < DAY) return

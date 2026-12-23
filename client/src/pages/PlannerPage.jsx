@@ -10,6 +10,7 @@ import MapPane, { LazyMap } from '../components/MapPane.jsx'
 import Skeleton from '../components/Skeleton.jsx'
 import StaleNotice from '../components/StaleNotice.jsx'
 import { useApi } from '../hooks/useApi.js'
+import { useNow } from '../hooks/useNow.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
 import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
@@ -40,7 +41,10 @@ export default function PlannerPage() {
   const saved = useSavedPlaces()
   const pane = useContext(PaneContext)
 
-  const at = Number(params.get('at')) || null
+  const now = useNow()
+  // A shared link can carry a time that has gone by; planning for it would only fail.
+  const asked = Number(params.get('at')) || null
+  const at = asked && asked > now - 60 * 60000 ? asked : null
   const round = (n) => Number(n.toFixed(4))
   const path =
     from && to
@@ -124,7 +128,7 @@ export default function PlannerPage() {
           type="button"
           className="button"
           aria-label={t('plan.swapLabel')}
-          disabled={!from && !to}
+          disabled={!to}
           onClick={() => setEnds(to, from)}
         >
           {t('plan.swap')}
@@ -175,9 +179,7 @@ export default function PlannerPage() {
             </p>
           )}
           {journeys && !journeys.length && !walkOnly && (
-            <EmptyState>
-              {at ? t('plan.noneAt') : t('plan.noneNow')}
-            </EmptyState>
+            <EmptyState>{at ? t('plan.noneAt') : t('plan.noneNow')}</EmptyState>
           )}
           <StaleNotice live={live} />
           <ul className={live.stale ? 'rows is-stale' : 'rows'}>
@@ -194,7 +196,8 @@ export default function PlannerPage() {
                     {etas &&
                       (etas[0]?.eta ? (
                         <span className="journey-next">
-                          {t('plan.next', { route: journey.legs[0].route })} <Countdown eta={etas[0]} small />
+                          {t('plan.next', { route: journey.legs[0].route })}{' '}
+                          <Countdown eta={etas[0]} small />
                         </span>
                       ) : (
                         <span className="journey-next journey-next-none">

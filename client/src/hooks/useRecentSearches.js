@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { load, save } from '../lib/storage.js'
+import { isList, load, save } from '../lib/storage.js'
 
 const KEY = 'recent:v1'
 
 export function useRecentSearches() {
-  const [items, setItems] = useState(() => load(KEY, [], Array.isArray))
+  const [items, setItems] = useState(() => load(KEY, [], isList))
 
   const update = (next) => {
     save(KEY, next)

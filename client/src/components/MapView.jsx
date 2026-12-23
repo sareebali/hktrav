@@ -193,7 +193,7 @@ export default function MapView({
       {credit === 'landsd' && (
         <div className="map-credit">
           <img src="/credit/landsd.jpg" alt={t('map.landsd')} width="20" height="20" />
-          Map from Lands Department
+          {t('map.landsdCredit')}
         </div>
       )}
       <div className="map-controls">

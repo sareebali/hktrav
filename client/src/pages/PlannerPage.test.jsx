@@ -273,3 +273,21 @@ test('saves the destination under its name, and unsaves it', () => {
   fireEvent.click(saved)
   expect(JSON.parse(localStorage.getItem('places:v1'))).toEqual([])
 })
+
+test('a time that has already gone by is planned as leaving now', async () => {
+  const fetch = serve()
+  show(`${ends}&at=${Date.now() - 3 * 3600 * 1000}`)
+  await screen.findByText('37 min')
+  expect(planCalls(fetch)[0][0]).not.toContain('&at=')
+  expect(screen.getByRole('button', { name: 'Leave now' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('cannot swap until there is a destination, so both ends are never your location', () => {
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 22.3, longitude: 114.17 } }) },
+  })
+  serve()
+  show('')
+  expect(screen.getByRole('button', { name: 'Swap from and to' })).toBeDisabled()
+})

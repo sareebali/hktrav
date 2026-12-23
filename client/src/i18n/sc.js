@@ -147,6 +147,7 @@ export default {
   'map.zoomOutLabel': '缩小',
   'map.locate': '显示我的位置',
   'map.landsd': '地政总署',
+  'map.landsdCredit': '地图来源：地政总署',
 
   'plan.title': '规划行程',
   'plan.from': '起点',

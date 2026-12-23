@@ -140,6 +140,7 @@ export default function SearchPage() {
   return (
     <>
       <MapPane />
+      <h1 className="visually-hidden">{pick ? t('search.choose') : t('search.triggerLabel')}</h1>
       <div className="search-field">
         <label className="visually-hidden" htmlFor="search">
           {pick ? t('search.choose') : t('search.triggerLabel')}

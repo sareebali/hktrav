@@ -147,6 +147,7 @@ export default {
   'map.zoomOutLabel': 'Zoom out',
   'map.locate': 'Show my location',
   'map.landsd': 'Lands Department',
+  'map.landsdCredit': 'Map from Lands Department',
 
   'plan.title': 'Plan a trip',
   'plan.from': 'From',

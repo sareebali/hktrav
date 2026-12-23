@@ -13,7 +13,7 @@ import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useNearbyPlace } from '../hooks/useNearbyPlace.js'
 import { useOnRefresh } from '../lib/refresh.js'
 import { dropRepeats, groupByRoute, nearbyDots, sortCards } from '../lib/nearby.js'
-import { load, save } from '../lib/storage.js'
+import { isList, load, save } from '../lib/storage.js'
 import { readVisits } from '../lib/visits.js'
 import { t } from '../i18n/index.js'
 
@@ -24,7 +24,7 @@ const POOL = 50
 export default function NearbyPage() {
   const { chosen, name, coords, geo, nearby } = useNearbyPlace()
 
-  const [cached] = useState(() => load(CACHE, null, (c) => Array.isArray(c.stops)))
+  const [cached] = useState(() => load(CACHE, null, (c) => isList(c.stops)))
   const [visits] = useState(readVisits)
   const [hovered, setHovered] = useState(null)
   const [count, setCount] = useState(PAGE)
@@ -74,7 +74,9 @@ export default function NearbyPage() {
     <>
       <MapPane {...map} />
       <div className="toolbar">
-        <h1>{chosen ? t('nearby.near', { name: name || t('nearby.thisPoint') }) : t('nearby.title')}</h1>
+        <h1>
+          {chosen ? t('nearby.near', { name: name || t('nearby.thisPoint') }) : t('nearby.title')}
+        </h1>
         <div className="actions">
           {chosen && (
             <Link className="button" to="/">
@@ -98,9 +100,7 @@ export default function NearbyPage() {
         </div>
       )}
       {off && <LocationOff />}
-      {nearby.error && (
-        <ErrorState message={t('nearby.loadFailed')} onRetry={nearby.retry} />
-      )}
+      {nearby.error && <ErrorState message={t('nearby.loadFailed')} onRetry={nearby.retry} />}
       {old && (
         <p className="stale">
           {t('nearby.cachedFrom', { time: formatClock(cached.at) })}{' '}

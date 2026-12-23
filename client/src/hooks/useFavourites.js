@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { load, save } from '../lib/storage.js'
+import { isList, load, save } from '../lib/storage.js'
 
 const KEY = 'favourites:v1'
 // Early ids had no stop position, so the same stop would be offered for saving again.
@@ -9,7 +9,7 @@ const upgrade = (item) =>
     : item
 
 const read = () => {
-  const items = load(KEY, [], Array.isArray).map(upgrade)
+  const items = load(KEY, [], isList).map(upgrade)
   return [...new Map(items.map((i) => [i.id, i])).values()]
 }
 
