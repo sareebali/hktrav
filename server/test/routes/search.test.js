@@ -335,3 +335,15 @@ test('under a Chinese name, an English address is kept only when it is a street'
   expect((await inChinese('榮華餅家')).body.places[0].address).toBe('')
   expect((await inChinese('恒香老餅家')).body.places[0].address).toBe('Un Chau St, 340')
 })
+
+test('simplified is searched as traditional and answered back in simplified', async () => {
+  lookup.mockImplementation(answer({ addresses: als }))
+  await pool.query(
+    `INSERT INTO places (id, name, squashed, kind, address, name_zh, squashed_zh, address_zh, lat, lng, confidence)
+     VALUES ('zh5', '', '', 'shop', '', '萬寧', '萬寧', '尖沙咀碼頭', 22.2981, 114.1722, 0.9)`,
+  )
+  const found = await inChinese('万宁', 'sc')
+  expect(found.body.places[0]).toMatchObject({ name: '万宁', address: '尖沙咀码头' })
+  const street = await api.get('/api/search/addresses').query({ q: 'ocean', lang: 'sc' })
+  expect(street.body.places[0].name).toBe('海洋公园')
+})

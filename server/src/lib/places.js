@@ -1,3 +1,4 @@
+import { inSimplified } from './chinese.js'
 import { CJK, english } from './english.js'
 
 const TTL = 24 * 3600 * 1000
@@ -158,7 +159,7 @@ async function landmarks(text, near, lang) {
   return found
 }
 
-export async function findPlaces(db, text, near, lang = 'en') {
+async function lookupPlaces(db, text, near, lang) {
   const [own, outside] = await Promise.allSettled([
     ourPlaces(db, text, near, lang),
     landmarks(text, near, lang),
@@ -203,7 +204,7 @@ function toAddress({ Address }, lang) {
 }
 
 // Street addresses from the government's lookup, which is slower, so they are asked for apart.
-export async function findAddresses(text, lang = 'en') {
+async function lookupAddresses(text, lang) {
   const key = `${lang}|${text.toLowerCase()}`
   const known = recall(addressCache, key)
   if (known) return known
@@ -216,3 +217,12 @@ export async function findAddresses(text, lang = 'en') {
   remember(addressCache, key, places)
   return places
 }
+
+// Simplified uses the traditional lookups, which hold the names as written.
+export const findPlaces = (db, text, near, lang = 'en') =>
+  lang === 'sc'
+    ? inSimplified((q) => lookupPlaces(db, q, near, 'tc'), text)
+    : lookupPlaces(db, text, near, lang)
+
+export const findAddresses = (text, lang = 'en') =>
+  lang === 'sc' ? inSimplified((q) => lookupAddresses(q, 'tc'), text) : lookupAddresses(text, lang)
