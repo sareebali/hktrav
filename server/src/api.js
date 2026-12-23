@@ -8,6 +8,8 @@ import search from './routes/search.js'
 import stops from './routes/stops.js'
 import walk from './routes/walk.js'
 
+const RETRY_CHECK = 60 * 1000
+
 export function createApp({ db, planner, ready } = {}) {
   const app = express()
   app.locals.db = db
@@ -15,14 +17,23 @@ export function createApp({ db, planner, ready } = {}) {
   app.use(cors({ origin: process.env.CORS_ORIGIN || false }))
   app.use(express.json())
 
+  // A database user that cannot alter tables must not take the whole API down, so a failed
+  // check is logged, requests carry on, and the check is tried again a minute later.
   let schema
+  let failedAt = 0
   if (ready)
     app.use((req, res, next) => {
-      schema ??= ready().catch((err) => {
-        schema = undefined
-        throw err
-      })
-      schema.then(() => next(), next)
+      if (failedAt && Date.now() - failedAt > RETRY_CHECK) schema = undefined
+      schema ??= ready().then(
+        () => {
+          failedAt = 0
+        },
+        (err) => {
+          console.error('schema check failed', err)
+          failedAt = Date.now()
+        },
+      )
+      schema.then(() => next())
     })
 
   app.get('/api/health', (req, res) => res.json({ ok: true }))

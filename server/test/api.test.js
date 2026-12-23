@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { createApp } from '../src/api.js'
 
 test('health check responds ok', async () => {
@@ -39,7 +39,9 @@ test('requests wait for the schema to be ready', async () => {
   expect(done).toBe(true)
 })
 
-test('a failed schema check is a 500 and is tried again', async () => {
+test('a failed schema check is logged, does not stop requests, and is tried again later', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
   let calls = 0
   const app = createApp({
     ready: async () => {
@@ -47,8 +49,13 @@ test('a failed schema check is a 500 and is tried again', async () => {
       if (calls === 1) throw new Error('db down')
     },
   })
-  expect((await request(app).get('/api/health')).status).toBe(500)
+  expect((await request(app).get('/api/health')).status).toBe(200)
+  expect((await request(app).get('/api/health')).status).toBe(200)
+  expect(calls).toBe(1)
+  vi.advanceTimersByTime(61 * 1000)
   expect((await request(app).get('/api/health')).status).toBe(200)
   expect((await request(app).get('/api/health')).status).toBe(200)
   expect(calls).toBe(2)
+  vi.useRealTimers()
+  vi.restoreAllMocks()
 })

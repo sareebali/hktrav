@@ -8,6 +8,8 @@ export default router
 // The feed has a page for each language; the Chinese ones put their text in the Chin fields.
 const FEED = (lang) => `https://resource.data.one.gov.hk/td/${lang}/specialtrafficnews.xml`
 const TTL = 5 * 60 * 1000
+// After a failed refresh the old notices are served and the feed is left alone this long.
+const BACKOFF = 60 * 1000
 const parser = new XMLParser({ parseTagValue: false })
 const cache = {}
 
@@ -55,6 +57,7 @@ router.get('/', async (req, res) => {
     } catch (err) {
       console.error(err)
       if (!hit) return res.status(502).json({ error: 'Notices unavailable' })
+      cache[lang] = { ...hit, at: Date.now() - TTL + BACKOFF }
     }
   }
   res.json(cache[lang].notices)

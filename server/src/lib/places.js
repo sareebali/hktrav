@@ -5,7 +5,7 @@ const TTL = 24 * 3600 * 1000
 const MAX = 500
 const LIMIT = 8
 const OURS = 6
-const SAME_PLACE = 80
+const SAME_PLACE = 150
 const ELSEWHERE = 1000
 const HONG_KONG = '113.82,22.15,114.44,22.57'
 // Stops and station exits are not where people say they are going, unless nothing else is.
@@ -30,13 +30,26 @@ const recall = (cache, key) => {
   return hit && Date.now() - hit.at < TTL ? hit.value : undefined
 }
 
+// Overture names carry stray symbols ("@ Ocean Park, HK㊙"); a name starts at its first letter.
+const tidyName = (name) =>
+  name
+    .replace(/[㈀-㏿]/g, '')
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .trim()
+
+// "Victoria Peak Trail" and "Victoria Peak Trail Hong Kong" are one place.
+const sameName = (name) =>
+  name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .replace(/hongkong$/, '')
+
 // One of each place, in the order found.
 function merge(found) {
   const places = []
   for (const place of found) {
     if (!place.name || !Number.isFinite(place.lat) || !Number.isFinite(place.lng)) continue
-    const same = (p) =>
-      p.name.toLowerCase() === place.name.toLowerCase() && metres(p, place) < SAME_PLACE
+    const same = (p) => sameName(p.name) === sameName(place.name) && metres(p, place) < SAME_PLACE
     if (!places.some(same)) places.push(place)
   }
   return places.slice(0, LIMIT)
@@ -71,7 +84,7 @@ async function ourPlaces(db, text, near, lang) {
     ],
   )
   return rows.map((r) => ({
-    name: (chinese && r.name_zh) || r.name,
+    name: tidyName((chinese && r.name_zh) || r.name),
     english: r.name,
     address: addressIn(chinese, r),
     lat: Number(r.lat),
@@ -210,7 +223,7 @@ async function lookupAddresses(text, lang) {
   if (known) return known
   const res = await fetch(`https://www.als.gov.hk/lookup?q=${encodeURIComponent(text)}&n=10`, {
     headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(10000),
   })
   if (!res.ok) throw new Error(`address lookup ${res.status}`)
   const places = merge(((await res.json()).SuggestedAddress ?? []).map((a) => toAddress(a, lang)))

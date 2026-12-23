@@ -78,3 +78,15 @@ test('reads the feed of the language asked for, keeping each language apart', as
   await api.get('/api/notices').query({ lang: 'tc' })
   expect(feed).toHaveBeenCalledTimes(3)
 })
+
+test('a failed refresh serves the old notices and leaves the feed alone for a minute', async () => {
+  await api.get('/api/notices')
+  vi.advanceTimersByTime(6 * 60 * 1000)
+  feed.mockRejectedValue(new Error('down'))
+  await api.get('/api/notices')
+  await api.get('/api/notices')
+  expect(feed).toHaveBeenCalledTimes(2)
+  vi.advanceTimersByTime(61 * 1000)
+  expect((await api.get('/api/notices')).body).toHaveLength(3)
+  expect(feed).toHaveBeenCalledTimes(3)
+})

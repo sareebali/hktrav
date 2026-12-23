@@ -19,12 +19,9 @@ router.get('/', async (req, res) => {
   const db = req.app.locals.db
   const lang = langOf(req)
   const stops = list(req.query.stops, 2)
-  const routes = list(req.query.routes, 4).map(([co, route, bound, service]) => [
-    co,
-    route,
-    bound,
-    Number(service),
-  ])
+  const routes = list(req.query.routes, 4)
+    .map(([co, route, bound, service]) => [co, route, bound, Number(service)])
+    .filter((route) => Number.isInteger(route[3]))
   const found = { stops: {}, routes: {} }
 
   if (stops.length) {

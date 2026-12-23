@@ -347,3 +347,24 @@ test('simplified is searched as traditional and answered back in simplified', as
   const street = await api.get('/api/search/addresses').query({ q: 'ocean', lang: 'sc' })
   expect(street.body.places[0].name).toBe('海洋公园')
 })
+
+test('one place under two spellings is listed once, and stray symbols are dropped from names', async () => {
+  await pool.query(
+    `INSERT INTO places (id, name, squashed, kind, address, lat, lng, confidence) VALUES
+     ('dup1', '@ Ocean Park Pavilion, HK㊙', 'oceanparkpavilionhk', 'park', '', 22.2457, 114.1746, 0.9)`,
+  )
+  lookup.mockImplementation(
+    answer({
+      landmarks: {
+        features: [
+          {
+            geometry: { coordinates: [114.1747, 22.2458] },
+            properties: { name: 'Ocean Park Pavilion, HK', state: 'Hong Kong', osm_value: 'park' },
+          },
+        ],
+      },
+    }),
+  )
+  const { body } = await places('ocean park pavilion')
+  expect(names(body)).toEqual(['Ocean Park Pavilion, HK'])
+})

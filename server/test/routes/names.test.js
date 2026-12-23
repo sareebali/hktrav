@@ -31,3 +31,9 @@ test('ignores malformed lists and answers with nothing when none are given', asy
   expect(none.body).toEqual({ stops: {}, routes: {} })
   expect((await api.get('/api/names')).body).toEqual({ stops: {}, routes: {} })
 })
+
+test('a route version that is not a number is skipped, not an error', async () => {
+  const res = await api.get('/api/names').query({ routes: 'KMB|1A|O|x,KMB|1A|O|1' })
+  expect(res.status).toBe(200)
+  expect(Object.keys(res.body.routes)).toEqual(['KMB|1A|O|1'])
+})
