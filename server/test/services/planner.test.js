@@ -3,7 +3,7 @@ import { buildPlanner } from '../../src/services/planner.js'
 
 const north = (metres) => 22.3 + metres / 111320
 const at = (metres) => ({ lat: north(metres), lng: 114.17 })
-const places = { s1: 0, s2: 2000, s3: 4000, s3b: 4060, s4: 8000, s5: 6000, far: 12000 }
+const places = { s1: 0, s2: 2000, s3: 4000, s3b: 4060, s4: 8000, s5: 6000, far: 14000 }
 
 const variants = []
 const rows = []
@@ -188,4 +188,45 @@ test('draws a ride along the route itself when its shape is known', () => {
   expect(journey.legs[0].path).toEqual([[north(0), 114.17], bend, [north(4000), 114.17]])
   const [other] = plan('s1', 's3')
   expect(other.legs[0].path).toEqual([0, 2000, 4000].map((m) => [north(m), 114.17]))
+})
+
+test('a public holiday runs the Sunday timetable', () => {
+  const times = [window('X', 'WD', '07:00', '09:00'), window('Z', 'SUN', '07:00', '09:00')]
+  const holiday = new Set(['2026-12-17'])
+  const when = hk('2026-12-17T08:00')
+  const on = (days) =>
+    buildPlanner(rows, variants, times, [], days)
+      .plan({ from: at(places.s1), to: at(places.s3), now: when })
+      .journeys.map(chain)
+  expect(on(new Set())).toContainEqual(['X'])
+  expect(on(holiday)).toEqual([])
+})
+
+test('an express route that skips most stops is ridden faster than a local one', () => {
+  const local = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k']
+  const spots = Object.fromEntries(local.map((id, i) => [id, i * 300]))
+  Object.assign(places, spots)
+  const crawl = wider(['KMB', 'LOCAL', local])
+  const fast = wider(['KMB', 'EXPRESS', ['a', 'k']])
+  const minutes = (p) =>
+    between(p, 'a', 'k').find((j) => chain(j)[0] === (p === fast ? 'EXPRESS' : 'LOCAL')).minutes
+  expect(minutes(fast)).toBeLessThan(minutes(crawl))
+  const [journey] = between(wider(['KMB', 'RAIL', ['s1', 's4']]), 's1', 's4')
+  expect(journey.legs[0].minutes).toBeLessThan(30)
+})
+
+test('does not change buses for a ride shorter than a walk', () => {
+  Object.assign(places, { p1: 50000, p2: 54000, p3: 54700 })
+  // The destination is 700 m past where the first bus stops, beyond walking reach.
+  const hop = wider(['KMB', 'P', ['p1', 'p2']], ['CTB', 'Q', ['p2', 'p3']])
+  expect(between(hop, 'p1', 'p3').map(chain)).toEqual([])
+  places.p4 = 56000
+  const real = wider(['KMB', 'P', ['p1', 'p2']], ['CTB', 'Q', ['p2', 'p4']])
+  expect(between(real, 'p1', 'p4').map(chain)).toEqual([['P', 'Q']])
+})
+
+test('does not change buses by first riding away from the destination', () => {
+  Object.assign(places, { t1: 70000, t2: 79000, t3: 64000 })
+  const away = wider(['KMB', 'N', ['t1', 't2']], ['CTB', 'M', ['t2', 't3']])
+  expect(between(away, 't1', 't3').map(chain)).toEqual([])
 })

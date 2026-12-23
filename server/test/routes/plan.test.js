@@ -6,7 +6,7 @@ import { testPool } from '../helpers/db.js'
 import { seed, seedChinese } from '../helpers/seed.js'
 
 const pool = await testPool()
-const api = request(createApp({ db: pool, planner: loadPlanner(pool) }))
+const api = request(createApp({ db: pool, planner: loadPlanner(pool, async () => new Set()) }))
 beforeAll(() => seed(pool))
 afterAll(() => pool.end())
 

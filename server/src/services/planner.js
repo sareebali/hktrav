@@ -1,5 +1,6 @@
 import { haversine } from '../lib/geo.js'
 import { between } from '../lib/shape.js'
+import { readHolidays } from '../lib/holidays.js'
 import { notCtbDuplicate, variantColumns } from '../lib/variant.js'
 
 const TRANSFER_RADIUS = 100
@@ -11,7 +12,17 @@ const MAX_JOURNEYS = 8
 const WALK_ONLY = 300
 // A change is only worth showing when it is not much slower than going direct.
 const SLOWER_TRANSFER = 20
-const RIDE_PER_MINUTE = 300
+// Metres a bus covers in a minute, by how far apart its stops are: express routes skip most
+// stops and run on faster roads.
+const PACE = [
+  [1000, 700],
+  [500, 400],
+  [0, 300],
+]
+// A second bus that goes less far than this is no better than walking.
+const SHORT_RIDE = 800
+// Riding further from the destination than this, to change, is going the wrong way.
+const BACKTRACK = 300
 const CELL = 0.002
 const RELOAD_AFTER = 6 * 3600 * 1000
 // How long a rider will wait for the next departure, in minutes.
@@ -20,9 +31,14 @@ const WAIT = 60
 // Hong Kong keeps one offset all year.
 function hongKong(time) {
   const at = new Date(time + 8 * 3600 * 1000)
-  return { day: at.getUTCDay(), minute: at.getUTCHours() * 60 + at.getUTCMinutes() }
+  return { day: at.getUTCDay(), minute: at.getUTCHours() * 60 + at.getUTCMinutes(), at }
 }
-const dayType = (day) => ['SUN', 'WD', 'WD', 'WD', 'WD', 'WD', 'SAT'][(day + 7) % 7]
+// Public holidays run the Sunday timetable.
+function dayType(at, back, holidays) {
+  const date = new Date(at.getTime() - back * 86400000)
+  if (holidays.has(date.toISOString().slice(0, 10))) return 'SUN'
+  return ['SUN', 'WD', 'WD', 'WD', 'WD', 'WD', 'SAT'][date.getUTCDay()]
+}
 const inMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
 
 const variantKey = (v) => `${v.co}|${v.route}|${v.bound}|${v.serviceType}`
@@ -31,7 +47,7 @@ const metresBetween = (a, b) => haversine(a.lat, a.lng, b.lat, b.lng)
 const cell = (lat, lng) => [Math.floor(lat / CELL), Math.floor(lng / CELL)]
 const walkMinutes = (metres) => (metres * DETOUR) / WALK_PER_MINUTE
 
-export function buildPlanner(rows, variants, timetables = [], shapes = []) {
+export function buildPlanner(rows, variants, timetables = [], shapes = [], holidays = new Set()) {
   const hours = Map.groupBy(timetables, variantKey)
   const drawn = new Map(shapes.map((s) => [variantKey(s), s.path]))
   const info = new Map(variants.map((v) => [variantKey(v), v]))
@@ -43,8 +59,12 @@ export function buildPlanner(rows, variants, timetables = [], shapes = []) {
   const points = new Map()
   const grid = new Map()
 
+  const pace = new Map()
   for (const [key, stops] of lines) {
     stops.sort((a, b) => a.seq - b.seq)
+    const length = stops.slice(1).reduce((sum, s, i) => sum + metresBetween(stops[i], s), 0)
+    const spacing = length / Math.max(stops.length - 1, 1)
+    pace.set(key, PACE.find(([over]) => spacing >= over)[1])
     stops.forEach((s, i) => {
       const id = stopKey(s)
       if (!calls.has(id)) {
@@ -67,12 +87,12 @@ export function buildPlanner(rows, variants, timetables = [], shapes = []) {
     let metres = 0
     for (let j = 0; j < i; j++) metres += metresBetween(stops[j], stops[j + 1])
     // Timetables give departures from the first stop.
-    const offset = metres / RIDE_PER_MINUTE + i * 0.3
-    const { day, minute } = hongKong(when)
+    const offset = metres / pace.get(key) + i * 0.3
+    const { minute, at } = hongKong(when)
     // Times past 24:00 belong to the day before.
     return [0, 1].some((back) => {
       const now = minute + back * 1440
-      const type = dayType(day - back)
+      const type = dayType(at, back, holidays)
       return windows.some(
         (w) =>
           w.day === type &&
@@ -110,11 +130,17 @@ export function buildPlanner(rows, variants, timetables = [], shapes = []) {
     return byVariant
   }
 
+  function along(key, from, to) {
+    const stops = lines.get(key)
+    let metres = 0
+    for (let i = from; i < to; i++) metres += metresBetween(stops[i], stops[i + 1])
+    return metres
+  }
+
   function leg(key, from, to) {
     const stops = lines.get(key)
     const { co, route, bound, serviceType, destination, operator } = info.get(key)
-    let metres = 0
-    for (let i = from; i < to; i++) metres += metresBetween(stops[i], stops[i + 1])
+    const metres = along(key, from, to)
     const point = (s) => ({
       stopId: s.stopId,
       name: s.name,
@@ -138,7 +164,7 @@ export function buildPlanner(rows, variants, timetables = [], shapes = []) {
         stops.slice(from, to + 1).map((s) => [s.lat, s.lng]),
       stops: to - from,
       fare: stops[from].fare ?? null,
-      minutes: Math.round(metres / RIDE_PER_MINUTE + (to - from) * 0.3),
+      minutes: Math.round(metres / pace.get(key) + (to - from) * 0.3),
     }
   }
 
@@ -228,14 +254,18 @@ export function buildPlanner(rows, variants, timetables = [], shapes = []) {
           for (const [change, hop] of nearby.get(id)) {
             for (const next of onward.get(change) ?? []) {
               if (info.get(next.key).route === route) continue
+              // Riding away from the destination, or a second bus no further than a walk, is
+              // not worth a change.
+              const towards = (s) => metresBetween(s, points.to)
+              if (towards(stops[t]) > towards(stops[start.i]) + BACKTRACK) continue
+              if (along(next.key, next.i, next.to) < SHORT_RIDE) continue
               const walk = start.walk + hop + next.walk
-              const cost =
-                walkMinutes(walk) + (ridden - start.ridden) / RIDE_PER_MINUTE + (t - start.i) * 0.3
+              const speed = pace.get(first)
+              const cost = walkMinutes(walk) + (ridden - start.ridden) / speed + (t - start.i) * 0.3
               const pair = `${first}>${next.key}`
               const onwardCost = cost + (next.to - next.i) * 0.3
               const reached =
-                now +
-                ((ridden - start.ridden) / RIDE_PER_MINUTE + (t - start.i) * 0.3 + CHANGE) * 60000
+                now + ((ridden - start.ridden) / speed + (t - start.i) * 0.3 + CHANGE) * 60000
               if (!runs(next.key, next.i, reached)) continue
               if (!best.has(pair) || onwardCost < best.get(pair).cost) {
                 best.set(pair, {
@@ -294,7 +324,7 @@ export function buildPlanner(rows, variants, timetables = [], shapes = []) {
 }
 
 // Special departures are left out: they may not run when the rider wants to travel.
-export async function readPlanner(db) {
+export async function readPlanner(db, holidays = readHolidays) {
   const [variants] = await db.query(
     `SELECT ${variantColumns()} FROM routes r WHERE r.service_type = 1 AND ${notCtbDuplicate}`,
   )
@@ -319,17 +349,21 @@ export async function readPlanner(db) {
     variants,
     timetables,
     shapes.map((s) => ({ ...s, path: JSON.parse(s.path) })),
+    await holidays().catch((err) => {
+      console.error(err)
+      return new Set()
+    }),
   )
 }
 
 // The network is read on first use and kept, since a serverless instance has no timers.
-export function loadPlanner(db) {
+export function loadPlanner(db, holidays) {
   let loading
   let at = 0
   return () => {
     if (!loading || Date.now() - at > RELOAD_AFTER) {
       at = Date.now()
-      loading = readPlanner(db).catch((err) => {
+      loading = readPlanner(db, holidays).catch((err) => {
         loading = undefined
         throw err
       })
