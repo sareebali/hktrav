@@ -9,11 +9,16 @@ Live bus times for Hong Kong: KMB, Long Win and Citybus. Mobile-first web app in
 - Journey planner with up to one change, sorted by time, fare or stops
 - Saved buses and places, kept on your device
 - Traffic notices from the Transport Department
+- Light, dark or system theme, chosen from one settings menu alongside the language
 - Installable as an app, with a two-pane layout on wide screens
 
 | Nearby | Route | Plan |
 |---|---|---|
 | ![Buses near you](docs/screenshots/home.png) | ![Route page](docs/screenshots/route.png) | ![Journey planner](docs/screenshots/plan.png) |
+
+On wide screens the list sits beside the map:
+
+![Two-pane layout](docs/screenshots/wide.png)
 
 ## How it works
 
@@ -24,6 +29,33 @@ from the operators' open APIs.
 
 Fares are matched from Transport Department data to each operator stop by location. Where a route
 or stop cannot be matched, no fare is shown.
+
+## Tech stack
+
+**Client**
+- React 19 with React Router, built with Vite
+- MapLibre GL JS for maps, with OpenFreeMap vector tiles
+- vite-plugin-pwa for the installable app and offline caching
+- Atkinson Hyperlegible Next, self-hosted through Fontsource
+- Plain CSS
+
+**Server**
+- Node.js 24 and Express 5, run as a Vercel function in production
+- MySQL 8.4 locally, TiDB Cloud Starter in production, through mysql2
+- DuckDB reads Overture Maps places data during import
+- csv-parse, fast-xml-parser, unzipper and p-limit for the data import
+- OpenCC (opencc-js) converts between Traditional and Simplified Chinese
+
+**Testing and tooling**
+- Vitest, Testing Library and jsdom for unit and component tests
+- Supertest for API tests
+- Playwright for end-to-end tests
+- ESLint and Prettier
+- npm workspaces, with Docker Compose for the local database
+
+**Hosting and automation**
+- Vercel for the site and API
+- GitHub Actions run lint, tests and the build on each push, and refresh the data daily
 
 ## Local setup
 
@@ -66,6 +98,12 @@ GitHub pauses scheduled workflows after 60 days without repository activity.
 - [Special traffic news](https://data.gov.hk/en-data/dataset/hk-td-tis_19-special-traffic-news-v2),
   Transport Department
 - [Address Lookup Service](https://www.als.gov.hk), used for building and landmark search
+- [Overture Maps places](https://overturemaps.org), used for place search
+- [Photon](https://photon.komoot.io) geocoding, built on OpenStreetMap data
+- Walking routes from the Lands Department's [HK Map Service](https://mapapi.hkmapservice.gov.hk), and
+  route shapes from the [CSDI portal](https://portal.csdi.gov.hk)
+- Public holidays from [1823](https://www.1823.gov.hk), used for timetables
+- Map styles from [OpenFreeMap](https://openfreemap.org)
 - Use of government data follows the
   [DATA.GOV.HK terms and conditions](https://data.gov.hk/en/terms-and-conditions)
 - Map tiles and data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
