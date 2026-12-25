@@ -17,6 +17,9 @@ import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
 import { useWalks } from '../hooks/useWalks.js'
 import { PaneContext } from '../lib/pane.js'
 import { t } from '../i18n/index.js'
+const GONE_BY = 60 * 60000
+const DAY = 24 * 3600000
+
 function readEnd(params, end) {
   const lat = Number(params.get(`${end}Lat`) || NaN)
   const lng = Number(params.get(`${end}Lng`) || NaN)
@@ -44,7 +47,7 @@ export default function PlannerPage() {
   const now = useNow()
   // A shared link can carry a time that has gone by; planning for it would only fail.
   const asked = Number(params.get('at')) || null
-  const at = asked && asked > now - 60 * 60000 ? asked : null
+  const at = asked && asked > now - GONE_BY ? asked : null
   const round = (n) => Number(n.toFixed(4))
   const path =
     from && to
@@ -75,6 +78,8 @@ export default function PlannerPage() {
   }
   const setAt = (time) => {
     const next = new URLSearchParams(params)
+    // 09:00 picked at 14:00 means tomorrow morning, not a time that has gone by.
+    while (time && time <= Date.now() - GONE_BY) time += DAY
     if (time) next.set('at', time)
     else next.delete('at')
     setParams(next, { replace: true })
@@ -128,8 +133,8 @@ export default function PlannerPage() {
           type="button"
           className="button"
           aria-label={t('plan.swapLabel')}
-          disabled={!to}
-          onClick={() => setEnds(to, from)}
+          disabled={!to && !chosenFrom}
+          onClick={() => setEnds(to, chosenFrom ?? from)}
         >
           {t('plan.swap')}
         </button>

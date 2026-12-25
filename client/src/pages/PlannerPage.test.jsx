@@ -282,6 +282,30 @@ test('a time that has already gone by is planned as leaving now', async () => {
   expect(screen.getByRole('button', { name: 'Leave now' })).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('a time picked earlier than now is for the next day, and the pickers stay', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-28T14:00:00+08:00'))
+  serve()
+  show(ends)
+  fireEvent.click(screen.getByRole('button', { name: 'Leave at…' }))
+  fireEvent.change(screen.getByLabelText('Time'), { target: { value: '09:00' } })
+  const at = Number(
+    new URLSearchParams(screen.getByRole('status', { name: '' }).textContent).get('at'),
+  )
+  expect(hongKong(at).slice(0, 16)).toBe('2026-12-29T09:00')
+  expect(screen.getByLabelText('Day')).toHaveValue('2026-12-29')
+  vi.useRealTimers()
+})
+
+test('swaps a chosen start into the destination', () => {
+  serve()
+  show('?fromLat=22.3&fromLng=114.17&fromName=Home')
+  fireEvent.click(screen.getByRole('button', { name: 'Swap from and to' }))
+  expect(screen.getByRole('status', { name: '' })).toHaveTextContent(
+    '?toLat=22.3&toLng=114.17&toName=Home',
+  )
+})
+
 test('cannot swap until there is a destination, so both ends are never your location', () => {
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,

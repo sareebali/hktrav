@@ -49,6 +49,11 @@ test('survives corrupt or blocked storage', () => {
   blocked.mockRestore()
 })
 
+test('skips saved entries that are not a bus', () => {
+  localStorage.setItem('favourites:v1', JSON.stringify([{}, { id: 7 }, item('a')]))
+  expect(ids(renderHook(() => useFavourites()))).toEqual(['a'])
+})
+
 test('reads buses saved before ids carried the stop position', () => {
   const old = { id: 'KMB|1A|O|1|S2', stopId: 'S2', seq: 2 }
   localStorage.setItem('favourites:v1', JSON.stringify([old, { ...old, id: 'KMB|1A|O|1|S2|2' }]))
