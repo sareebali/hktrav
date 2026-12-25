@@ -9,6 +9,8 @@ const WALK_PER_MINUTE = 80
 const DETOUR = 1.3
 const CHANGE = 5
 const MAX_JOURNEYS = 8
+// Journeys that differ only in a short hop to the same main bus crowd out real alternatives.
+const PER_MAIN_RIDE = 2
 const WALK_ONLY = 300
 // A change is only worth showing when it is not much slower than going direct.
 const SLOWER_TRANSFER = 20
@@ -25,6 +27,8 @@ const SHORT_RIDE = 800
 const BACKTRACK = 300
 const CELL = 0.002
 const RELOAD_AFTER = 6 * 3600 * 1000
+// Without the holiday calendar a holiday is planned as a working day, so it is asked for again soon.
+const RETRY_HOLIDAYS = 10 * 60 * 1000
 // How long a rider will wait for the next departure, in minutes.
 const WAIT = 60
 
@@ -311,11 +315,18 @@ export function buildPlanner(rows, variants, timetables = [], shapes = [], holid
         (j) => j.minutes <= fastest + SLOWER_TRANSFER,
       )
       const seen = new Set()
+      const mains = new Map()
       const journeys = [...straight.values(), ...changing]
         .sort((a, b) => a.minutes - b.minutes)
         .filter((j) => {
           const chain = j.legs.map((l) => l.route).join('>')
-          return !seen.has(chain) && seen.add(chain)
+          if (seen.has(chain)) return false
+          seen.add(chain)
+          const main = j.legs.reduce((a, b) => (b.minutes > a.minutes ? b : a))
+          const key = `${main.co}|${main.route}`
+          const count = mains.get(key) ?? 0
+          mains.set(key, count + 1)
+          return count < PER_MAIN_RIDE
         })
         .slice(0, MAX_JOURNEYS)
       return { walkOnly: null, journeys }
@@ -344,29 +355,40 @@ export async function readPlanner(db, holidays = readHolidays) {
     `SELECT co, route, bound, service_type AS serviceType, path FROM route_shapes
      WHERE service_type = 1`,
   )
-  return buildPlanner(
+  let missing = false
+  const days = await holidays().catch((err) => {
+    console.error(err)
+    missing = true
+    return new Set()
+  })
+  const planner = buildPlanner(
     rows,
     variants,
     timetables,
     shapes.map((s) => ({ ...s, path: JSON.parse(s.path) })),
-    await holidays().catch((err) => {
-      console.error(err)
-      return new Set()
-    }),
+    days,
   )
+  return { ...planner, holidaysMissing: missing }
 }
 
 // The network is read on first use and kept, since a serverless instance has no timers.
 export function loadPlanner(db, holidays) {
   let loading
   let at = 0
+  let every = RELOAD_AFTER
   return () => {
-    if (!loading || Date.now() - at > RELOAD_AFTER) {
+    if (!loading || Date.now() - at > every) {
       at = Date.now()
-      loading = readPlanner(db, holidays).catch((err) => {
-        loading = undefined
-        throw err
-      })
+      every = RELOAD_AFTER
+      loading = readPlanner(db, holidays)
+        .then((planner) => {
+          if (planner.holidaysMissing) every = RETRY_HOLIDAYS
+          return planner
+        })
+        .catch((err) => {
+          loading = undefined
+          throw err
+        })
     }
     return loading
   }

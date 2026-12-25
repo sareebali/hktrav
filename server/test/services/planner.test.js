@@ -101,6 +101,14 @@ test('keeps at most 8 journeys and one per chain of routes', () => {
   expect(journeys.filter((j) => chain(j).join() === 'X')).toHaveLength(1)
 })
 
+test('keeps at most two journeys that share their main ride, so others still show', () => {
+  const feeders = Array.from({ length: 6 }, (_, i) => ['KMB', `F${i}`, ['s1', 's2']])
+  const journeys = between(wider(...feeders, ['KMB', 'M', ['s2', 's4']]), 's1', 's4')
+  const main = (j) => j.legs.reduce((a, b) => (b.minutes > a.minutes ? b : a)).route
+  expect(journeys.filter((j) => main(j) === 'M')).toHaveLength(2)
+  expect(journeys.map(chain)).toContainEqual(['X', 'Y'])
+})
+
 test('walks to, between and from the buses', () => {
   const [journey] = plan('s1', 's5')
   expect(journey.steps.map((s) => s.type)).toEqual(['walk', 'bus', 'walk', 'bus', 'walk'])

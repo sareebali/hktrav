@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { createApp } from '../../src/api.js'
 import { loadPlanner } from '../../src/services/planner.js'
 import { testPool } from '../helpers/db.js'
@@ -61,4 +61,24 @@ test('names the stops and destinations of a journey in the language asked for', 
   expect(body.journeys[0].steps[0].to.name).toBe('中間道')
   const english = await api.get('/api/plan').query(good)
   expect(english.body.journeys[0].legs[0].board.name).toBe('MIDDLE ROAD')
+})
+
+test('asks for the holidays again soon when the calendar could not be read', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const holidays = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('calendar down'))
+    .mockResolvedValue(new Set())
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const planner = loadPlanner(pool, holidays)
+  await planner()
+  vi.advanceTimersByTime(11 * 60000)
+  await planner()
+  expect(holidays).toHaveBeenCalledTimes(2)
+  // Once read, the calendar waits for the usual reload.
+  vi.advanceTimersByTime(11 * 60000)
+  await planner()
+  expect(holidays).toHaveBeenCalledTimes(2)
+  errors.mockRestore()
+  vi.useRealTimers()
 })
