@@ -65,13 +65,25 @@ export function fitPoints({ lines = [], walks = [], dots = [] }) {
   return paths.length ? flip(paths.flat()) : flip(dots.map((d) => [d.lat, d.lng]))
 }
 
+// The circle-radius for an accuracy of so many metres, as pixels at each zoom (512-pixel tiles).
+export function accuracyRadius(lat, metres) {
+  const ground = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / 512
+  return [
+    'interpolate',
+    ['exponential', 2],
+    ['zoom'],
+    0,
+    metres / ground,
+    24,
+    (metres / ground) * 2 ** 24,
+  ]
+}
+
 export function layers(theme) {
   const c = PALETTE[theme] ?? PALETTE.light
   const round = { 'line-cap': 'round', 'line-join': 'round' }
-  const kind = (you, end, start, stop) => [
+  const kind = (end, start, stop) => [
     'case',
-    ['==', ['get', 'kind'], 'you'],
-    you,
     ['any', ['get', 'focused'], ['==', ['get', 'kind'], 'end']],
     end,
     ['==', ['get', 'kind'], 'start'],
@@ -79,6 +91,19 @@ export function layers(theme) {
     stop,
   ]
   return [
+    {
+      id: 'me-accuracy',
+      type: 'circle',
+      source: 'me',
+      paint: {
+        'circle-radius': 0,
+        'circle-color': YOU,
+        'circle-opacity': 0.12,
+        'circle-stroke-color': YOU,
+        'circle-stroke-opacity': 0.3,
+        'circle-stroke-width': 1,
+      },
+    },
     {
       id: 'walk',
       type: 'line',
@@ -101,13 +126,6 @@ export function layers(theme) {
       paint: { 'line-color': c.accent, 'line-width': 5 },
     },
     {
-      id: 'you-halo',
-      type: 'circle',
-      source: 'dots',
-      filter: ['==', ['get', 'kind'], 'you'],
-      paint: { 'circle-color': YOU, 'circle-opacity': 0.18, 'circle-radius': 18 },
-    },
-    {
       id: 'dots',
       type: 'circle',
       source: 'dots',
@@ -117,13 +135,13 @@ export function layers(theme) {
           ['linear'],
           ['zoom'],
           12,
-          kind(7, 8, 6, 3),
+          kind(8, 6, 3),
           16,
-          kind(7, 8, 6, 6),
+          kind(8, 6, 6),
         ],
-        'circle-color': kind(YOU, c.accent, c.surface, c.surface),
-        'circle-stroke-color': kind('#ffffff', c.surface, c.ink, c.ink),
-        'circle-stroke-width': kind(3, 3, 3, 2),
+        'circle-color': kind(c.accent, c.surface, c.surface),
+        'circle-stroke-color': kind(c.surface, c.ink, c.ink),
+        'circle-stroke-width': kind(3, 3, 2),
       },
     },
   ]

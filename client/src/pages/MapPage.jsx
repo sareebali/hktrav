@@ -47,15 +47,16 @@ export default function MapPage() {
   // The desktop layout already keeps the map beside the list.
   if (desktop) return <Navigate to={{ pathname: '/', search }} replace />
 
-  const you = here && {
-    key: 'you',
-    kind: chosen ? 'end' : 'you',
-    label: chosen ? params.get('name') || t('map.chosen') : t('common.you'),
+  // Where you are is drawn by the map itself, so only a chosen point gets a dot here.
+  const place = chosen && {
+    key: 'place',
+    kind: 'end',
+    label: params.get('name') || t('map.chosen'),
     lat: here.lat,
     lng: here.lng,
   }
   const dots = [
-    ...(you ? [you] : []),
+    ...(place ? [place] : []),
     ...(radius ? stops : []).map((s) => ({
       key: stopKey(s),
       kind: 'stop',
@@ -73,7 +74,9 @@ export default function MapPage() {
 
   return (
     <>
-      <h1 className="visually-hidden">{chosen ? t('map.titleNear', { name: params.get('name') }) : t('map.title')}</h1>
+      <h1 className="visually-hidden">
+        {chosen ? t('map.titleNear', { name: params.get('name') }) : t('map.title')}
+      </h1>
       {geo.error && !chosen && (
         <div className="notice">
           <p>{t('nearby.off')}</p>

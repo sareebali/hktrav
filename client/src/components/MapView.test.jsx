@@ -4,8 +4,29 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import MapView from './MapView.jsx'
 
 const maps = []
+const markers = []
 let broken = false
 let reduced = false
+
+const live = vi.hoisted(() => {
+  const store = {
+    listeners: new Set(),
+    start: null,
+    push(next) {
+      store.state = { ...store.state, ...next }
+      for (const listener of store.listeners) listener(store.state)
+    },
+  }
+  return store
+})
+vi.mock('../lib/liveLocation.js', () => ({
+  subscribe(listener) {
+    live.listeners.add(listener)
+    return () => live.listeners.delete(listener)
+  },
+  read: () => live.state,
+  start: () => live.start(),
+}))
 
 vi.mock('maplibre-gl', () => {
   class FakeMap {
@@ -49,6 +70,12 @@ vi.mock('maplibre-gl', () => {
     addLayer(layer) {
       this.layers.push(layer.id)
     }
+    getLayer(id) {
+      return this.layers.includes(id)
+    }
+    setPaintProperty(id, name, value) {
+      this.calls.push(['setPaintProperty', id, name, value])
+    }
     setStyle(url) {
       this.calls.push(['setStyle', url])
       this.sources = {}
@@ -86,11 +113,32 @@ vi.mock('maplibre-gl', () => {
     }
     remove() {}
   }
-  return { Map: FakeMap, Popup, setWorkerUrl() {} }
+  class Marker {
+    constructor({ element }) {
+      this.element = element
+      markers.push(this)
+    }
+    setLngLat(at) {
+      this.at = at
+      return this
+    }
+    addTo(map) {
+      this.map = map
+      return this
+    }
+    remove() {
+      this.map = null
+    }
+  }
+  return { Map: FakeMap, Marker, Popup, setWorkerUrl() {} }
 })
 
 beforeEach(() => {
   maps.length = 0
+  markers.length = 0
+  live.state = { coords: null, heading: null, error: null }
+  live.listeners.clear()
+  live.start = vi.fn()
   broken = false
   reduced = false
   window.matchMedia = (query) => ({
@@ -184,13 +232,75 @@ test('reports where the map was moved to', () => {
   expect(onMove).toHaveBeenCalledWith({ lat: 22.3, lng: 114.17, zoom: 15 })
 })
 
-test('has zoom buttons, and a my location button when the page can locate', async () => {
+test('has zoom buttons, and a my location button that also tells the page', async () => {
   const onLocate = vi.fn()
   const { map } = loaded({ dots, onLocate })
   await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
   await userEvent.click(screen.getByRole('button', { name: 'Show my location' }))
   expect(map.calls.map(([name]) => name)).toContain('zoomIn')
   expect(onLocate).toHaveBeenCalled()
+  expect(live.start).toHaveBeenCalled()
+})
+
+const here = { lat: 22.3, lng: 114.17, accuracy: 20 }
+
+test('shows where you are on every map and moves as you move', () => {
+  reduced = true
+  const { map } = loaded({ dots })
+  act(() => live.push({ coords: here }))
+  const [marker] = markers
+  expect(marker.map).toBe(map)
+  expect(marker.at).toEqual([114.17, 22.3])
+  expect(map.sources.me.data.features[0].geometry.coordinates).toEqual([114.17, 22.3])
+  const radius = map.calls.findLast(
+    ([name, id]) => name === 'setPaintProperty' && id === 'me-accuracy',
+  )
+  expect(radius[3][0]).toBe('interpolate')
+  act(() => live.push({ coords: { ...here, lat: 22.31 } }))
+  expect(marker.at).toEqual([114.17, 22.31])
+})
+
+test('starts from where you already are when the map opens', () => {
+  live.state.coords = here
+  loaded({ dots })
+  expect(markers[0].at).toEqual([114.17, 22.3])
+})
+
+test('points the beam the way you face, turning the short way round', () => {
+  loaded({ dots })
+  act(() => live.push({ coords: here, heading: 350 }))
+  const me = markers[0].element
+  const beam = me.querySelector('.me-beam')
+  expect(me).toHaveClass('me-facing')
+  expect(beam.style.transform).toBe('rotate(-10deg)')
+  act(() => live.push({ heading: 10 }))
+  expect(beam.style.transform).toBe('rotate(10deg)')
+  act(() => live.push({ heading: null }))
+  expect(me).not.toHaveClass('me-facing')
+})
+
+test('follows you after the button is tapped, until you drag the map', async () => {
+  reduced = true
+  const { map } = loaded({ dots })
+  const button = screen.getByRole('button', { name: 'Show my location' })
+  await userEvent.click(button)
+  expect(button).toHaveAttribute('aria-pressed', 'true')
+  act(() => live.push({ coords: here }))
+  expect(map.calls).toContainEqual(['jumpTo', { center: [114.17, 22.3], zoom: 16 }])
+  act(() => live.push({ coords: { ...here, lat: 22.31 } }))
+  expect(map.calls).toContainEqual(['jumpTo', { center: [114.17, 22.31] }])
+  act(() => map.emit('dragstart'))
+  expect(button).toHaveAttribute('aria-pressed', 'false')
+  const moves = map.calls.length
+  act(() => live.push({ coords: { ...here, lat: 22.32 } }))
+  expect(map.calls.slice(moves).map(([name]) => name)).not.toContain('jumpTo')
+})
+
+test('says location is off when the button is tapped without it', async () => {
+  loaded({ dots })
+  await userEvent.click(screen.getByRole('button', { name: 'Show my location' }))
+  act(() => live.push({ error: 'denied' }))
+  expect(screen.getByRole('status')).toHaveTextContent('Location is off')
 })
 
 test('says the map is unavailable when the browser cannot draw it', () => {

@@ -65,7 +65,6 @@ export default {
   'common.up': 'Up',
   'common.down': 'Down',
   'common.map': 'Map',
-  'common.you': 'You',
   'common.walkMetres': '{n} m walk',
   'common.metres': '{n} m',
 
@@ -146,6 +145,7 @@ export default {
   'map.zoomInLabel': 'Zoom in',
   'map.zoomOutLabel': 'Zoom out',
   'map.locate': 'Show my location',
+  'map.locationOff': 'Location is off. Allow it in your browser’s settings.',
   'map.landsd': 'Lands Department',
   'map.landsdCredit': 'Map from Lands Department',
 

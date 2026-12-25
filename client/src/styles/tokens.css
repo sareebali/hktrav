@@ -9,6 +9,8 @@
   --line: light-dark(#c9d9dd, #274155);
   --accent: light-dark(#0a6b6b, #4fd1c5);
   --on-accent: light-dark(#ffffff, #03201d);
+  /* Your own position on the map, in the blue people know from other map apps. */
+  --you: light-dark(#1a73e8, #4c8df6);
 
   --font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
   --text-s: 0.875rem;

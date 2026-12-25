@@ -68,7 +68,8 @@ export default function NearbyPage() {
     if (!chosen) geo.refresh()
   })
 
-  const map = { dots: nearbyDots(coords, stops ?? [], hovered) }
+  const place = chosen && { ...coords, name: name || t('nearby.thisPoint') }
+  const map = { dots: nearbyDots(place, stops ?? [], hovered) }
 
   return (
     <>

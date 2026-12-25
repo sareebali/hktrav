@@ -1,5 +1,5 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Map as MapLibre, Popup, setWorkerUrl } from 'maplibre-gl'
+import { Map as MapLibre, Marker, Popup, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import {
   useCallback,
@@ -9,12 +9,22 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { fitPoints, labelField, layers, styleUrl, toFeatures } from '../lib/mapLayers.js'
+import {
+  accuracyRadius,
+  fitPoints,
+  labelField,
+  layers,
+  styleUrl,
+  toFeatures,
+} from '../lib/mapLayers.js'
+import * as live from '../lib/liveLocation.js'
 import { getLang, t } from '../i18n/index.js'
 
 const HONG_KONG = [114.1694, 22.3193]
 const TAP = 44
 const CREDIT_SHOWN = 5000
+const GLIDE = 1000
+const CLOSE = 16
 // Bundlers move the library away from the worker file it expects beside it.
 setWorkerUrl(workerUrl)
 
@@ -39,6 +49,19 @@ function subscribeTheme(change) {
   }
 }
 
+const point = (at) => ({
+  type: 'FeatureCollection',
+  features: at
+    ? [
+        {
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'Point', coordinates: [at.lng, at.lat] },
+        },
+      ]
+    : [],
+})
+
 function bounds(points) {
   const lngs = points.map((p) => p[0])
   const lats = points.map((p) => p[1])
@@ -59,6 +82,10 @@ export default function MapView({
   onLocate,
 }) {
   const mapRef = useRef(null)
+  const meRef = useRef(null)
+  const following = useRef(false)
+  const [follow, setFollow] = useState(false)
+  const [off, setOff] = useState(false)
   const [broken, setBroken] = useState(false)
   const theme = useSyncExternalStore(subscribeTheme, readTheme)
   const features = toFeatures({ lines, walks, dots })
@@ -109,7 +136,13 @@ export default function MapView({
       const { features, theme } = latest.current
       for (const [id, data] of Object.entries(features))
         map.addSource(id, { type: 'geojson', data })
+      map.addSource('me', { type: 'geojson', data: point(meRef.current?.shown) })
       for (const layer of layers(theme)) map.addLayer(layer)
+      meRef.current?.draw()
+    })
+    map.on('dragstart', () => {
+      following.current = false
+      setFollow(false)
     })
     // Dots are small, so a tap anywhere within a finger's width picks the nearest one.
     map.on('click', ({ point, lngLat }) => {
@@ -147,6 +180,109 @@ export default function MapView({
       mapRef.current = null
     }
   }, [])
+
+  // Your live position: a dot that glides between fixes, with a beam the way the phone faces.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const element = document.createElement('div')
+    element.className = 'me'
+    element.innerHTML = '<div class="me-beam"></div><div class="me-dot"></div>'
+    const beam = element.firstChild
+    const marker = new Marker({ element })
+    let frame
+    let turned = 0
+    let last = null
+    const me = { shown: null }
+    meRef.current = me
+
+    me.draw = () => {
+      const at = me.shown
+      if (!at) return
+      marker.setLngLat([at.lng, at.lat])
+      if (!marker.added) marker.addTo(map)
+      marker.added = true
+      map.getSource('me')?.setData(point(at))
+      if (map.getLayer('me-accuracy'))
+        map.setPaintProperty(
+          'me-accuracy',
+          'circle-radius',
+          accuracyRadius(at.lat, at.accuracy ?? 0),
+        )
+    }
+    const glide = (to) => {
+      cancelAnimationFrame(frame)
+      const from = me.shown
+      if (!from || reducedMotion()) {
+        me.shown = to
+        me.draw()
+        return
+      }
+      const began = performance.now()
+      const step = (now) => {
+        const k = Math.min(1, (now - began) / GLIDE)
+        me.shown = {
+          ...to,
+          lat: from.lat + (to.lat - from.lat) * k,
+          lng: from.lng + (to.lng - from.lng) * k,
+        }
+        me.draw()
+        if (k < 1) frame = requestAnimationFrame(step)
+      }
+      frame = requestAnimationFrame(step)
+    }
+    const face = (heading) => {
+      element.classList.toggle('me-facing', heading != null)
+      if (heading == null) return
+      // Turn the short way, so 350° to 10° doesn't spin the long way round.
+      turned += ((((heading - turned) % 360) + 540) % 360) - 180
+      beam.style.transform = `rotate(${turned}deg)`
+    }
+    const update = ({ coords, heading, error }) => {
+      setOff(Boolean(error))
+      if (error) {
+        marker.remove()
+        marker.added = false
+        me.shown = null
+        last = null
+      }
+      face(heading)
+      if (!coords || coords === last) return
+      last = coords
+      glide(coords)
+      if (!following.current) return
+      const view = { center: [coords.lng, coords.lat] }
+      if (me.zoomIn) view.zoom = Math.max(map.getZoom(), CLOSE)
+      me.zoomIn = false
+      if (reducedMotion()) map.jumpTo(view)
+      else map.easeTo({ ...view, duration: GLIDE })
+    }
+    update(live.read())
+    const leave = live.subscribe(update)
+    return () => {
+      leave()
+      cancelAnimationFrame(frame)
+      marker.remove()
+      meRef.current = null
+    }
+  }, [])
+
+  const locate = () => {
+    live.start()
+    onLocate?.()
+    following.current = true
+    setFollow(true)
+    const me = meRef.current
+    if (!me) return
+    me.zoomIn = true
+    const { coords } = live.read()
+    const map = mapRef.current
+    if (!coords || !map) return
+    const view = { center: [coords.lng, coords.lat], zoom: Math.max(map.getZoom(), CLOSE) }
+    me.zoomIn = false
+    if (reducedMotion()) map.jumpTo(view)
+    else map.easeTo(view)
+  }
 
   const shownTheme = useRef(theme)
   useEffect(() => {
@@ -217,20 +353,24 @@ export default function MapView({
             <path d="M5 12h14" />
           </svg>
         </button>
-        {onLocate && (
-          <button
-            type="button"
-            className="map-control"
-            aria-label={t('map.locate')}
-            onClick={onLocate}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-            </svg>
-          </button>
-        )}
+        <button
+          type="button"
+          className="map-control"
+          aria-label={t('map.locate')}
+          aria-pressed={follow}
+          onClick={locate}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+          </svg>
+        </button>
       </div>
+      {off && follow && (
+        <p className="map-hint map-alert" role="status">
+          {t('map.locationOff')}
+        </p>
+      )}
     </div>
   )
 }

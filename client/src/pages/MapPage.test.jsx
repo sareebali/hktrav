@@ -57,12 +57,12 @@ const show = () =>
   )
 const nearbyCalls = () =>
   fetch.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/stops/nearby'))
-const ready = () => waitFor(() => expect(drawn.props?.dots.length).toBeGreaterThan(1))
+const ready = () => waitFor(() => expect(drawn.props?.dots.length).toBeGreaterThan(0))
 
 test('shows you and the stops around you', async () => {
   show()
   await ready()
-  expect(drawn.props.dots.map((d) => d.kind)).toEqual(['you', 'stop'])
+  expect(drawn.props.dots.map((d) => d.kind)).toEqual(['stop'])
   expect(drawn.props.focus.slice(0, 2)).toEqual([22.3, 114.17])
 })
 
@@ -81,7 +81,7 @@ test('asks you to zoom in when too far out to show stops', async () => {
   const calls = nearbyCalls().length
   act(() => drawn.props.onMove({ lat: 22.32, lng: 114.19, zoom: 12 }))
   expect(await screen.findByText('Zoom in to see stops')).toBeInTheDocument()
-  expect(drawn.props.dots.map((d) => d.kind)).toEqual(['you'])
+  expect(drawn.props.dots).toEqual([])
   expect(nearbyCalls()).toHaveLength(calls)
 })
 

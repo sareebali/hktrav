@@ -65,7 +65,6 @@ export default {
   'common.up': '上移',
   'common.down': '下移',
   'common.map': '地圖',
-  'common.you': '你',
   'common.walkMetres': '步行 {n} 米',
   'common.metres': '{n} 米',
 
@@ -146,6 +145,7 @@ export default {
   'map.zoomInLabel': '放大',
   'map.zoomOutLabel': '縮小',
   'map.locate': '顯示我的位置',
+  'map.locationOff': '未開啟定位。請在瀏覽器設定中允許。',
   'map.landsd': '地政總署',
   'map.landsdCredit': '地圖來源：地政總署',
 

@@ -1,5 +1,4 @@
 import { targetKey, variantKey } from '../api/eta.js'
-import { t } from '../i18n/index.js'
 
 export function groupByRoute(stops) {
   const cards = new Map()
@@ -58,12 +57,21 @@ export function dropRepeats(cards, etasByKey) {
   })
 }
 
-export function nearbyDots(coords, stops, hovered = null) {
-  const you = coords && [
-    { key: 'you', label: t('common.you'), kind: 'you', lat: Number(coords.lat), lng: Number(coords.lng) },
-  ]
+// Where you are is drawn by the map itself, so only a chosen place gets a dot here.
+export function nearbyDots(place, stops, hovered = null) {
+  const marked = place
+    ? [
+        {
+          key: 'place',
+          label: place.name,
+          kind: 'end',
+          lat: Number(place.lat),
+          lng: Number(place.lng),
+        },
+      ]
+    : []
   return [
-    ...(you ?? []),
+    ...marked,
     ...[...stops]
       .sort((a, b) => a.distance - b.distance)
       .map((stop) => {

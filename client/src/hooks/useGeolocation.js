@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { allow } from '../lib/liveLocation.js'
 
 const TIMEOUT = 10000
 
@@ -21,7 +22,11 @@ export function useGeolocation({ enabled = true } = {}) {
       return
     }
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => finish({ coords: { lat: coords.latitude, lng: coords.longitude } }),
+      ({ coords }) => {
+        finish({ coords: { lat: coords.latitude, lng: coords.longitude } })
+        // Being given a location means it is allowed, so the maps can follow you without asking.
+        allow()
+      },
       (error) => finish({ error }),
       { enableHighAccuracy: true, timeout: TIMEOUT, maximumAge: 30000 },
     )

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { fitPoints, labelField, layers, styleUrl, toFeatures } from './mapLayers.js'
+import { accuracyRadius, fitPoints, labelField, layers, styleUrl, toFeatures } from './mapLayers.js'
 
 test('turns lat,lng pairs into GeoJSON lng,lat order', () => {
   const { lines, walks } = toFeatures({ lines: [[[22.3, 114.1]]], walks: [[[22.4, 114.2]]] })
@@ -10,12 +10,12 @@ test('turns lat,lng pairs into GeoJSON lng,lat order', () => {
 test('keeps each dot’s key, label, kind and focus in its properties', () => {
   const { dots } = toFeatures({
     dots: [
-      { key: 'you', lat: 1, lng: 2, label: 'You', kind: 'you' },
+      { key: 'end', lat: 1, lng: 2, label: 'Here', kind: 'end' },
       { key: 'a', lat: 3, lng: 4, label: 'Stop A', focused: true },
     ],
   })
   expect(dots.features.map((f) => f.properties)).toEqual([
-    { key: 'you', label: 'You', kind: 'you', focused: false },
+    { key: 'end', label: 'Here', kind: 'end', focused: false },
     { key: 'a', label: 'Stop A', kind: 'stop', focused: true },
   ])
   expect(dots.features[1].geometry.coordinates).toEqual([4, 3])
@@ -57,4 +57,20 @@ test('labels the map in the language chosen, falling back to the local name', ()
   expect(labelField('tc')[1]).toEqual(['get', 'name:zh-Hant'])
   expect(labelField('sc')[1]).toEqual(['get', 'name:zh-Hans'])
   expect(labelField('sc').at(-1)).toEqual(['get', 'name'])
+})
+
+test('sizes the accuracy circle in metres on the ground at every zoom', () => {
+  const [, , , zoom0, pixels0, zoom24, pixels24] = accuracyRadius(0, 100)
+  // At zoom 0 the equator's 40,075 km fills 512 pixels.
+  expect(zoom0).toBe(0)
+  expect(pixels0).toBeCloseTo(100 / (40075016.686 / 512))
+  expect(zoom24).toBe(24)
+  expect(pixels24 / pixels0).toBeCloseTo(2 ** 24)
+  // Ground shrinks away from the equator, so the same metres take more pixels.
+  expect(accuracyRadius(60, 100)[4]).toBeCloseTo(pixels0 * 2)
+})
+
+test('keeps the accuracy circle under the route lines', () => {
+  const ids = layers('light').map((l) => l.id)
+  expect(ids[0]).toBe('me-accuracy')
 })

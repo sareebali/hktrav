@@ -612,6 +612,59 @@ input {
   stroke-linecap: round;
 }
 
+.map-control[aria-pressed='true'] {
+  color: var(--you);
+}
+
+.map-control[aria-pressed='true'] circle {
+  fill: currentColor;
+}
+
+/* Your live position: the blue dot, with a beam the way the phone faces. */
+.me {
+  position: relative;
+  width: 1.375rem;
+  height: 1.375rem;
+  pointer-events: none;
+}
+
+.me-dot {
+  position: absolute;
+  inset: 0;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: var(--you);
+  box-shadow: 0 1px 4px rgb(11 31 51 / 0.4);
+}
+
+.me-beam {
+  position: absolute;
+  bottom: 50%;
+  left: 50%;
+  display: none;
+  width: 5rem;
+  height: 4rem;
+  margin-left: -2.5rem;
+  background: radial-gradient(
+    circle at 50% 100%,
+    color-mix(in srgb, var(--you) 75%, transparent),
+    transparent 72%
+  );
+  clip-path: polygon(50% 100%, 12% 0, 88% 0);
+  transform-origin: 50% 100%;
+  transition: transform 0.2s linear;
+}
+
+.me-facing .me-beam {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me-beam {
+    transition: none;
+  }
+}
+
 .map-control:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -784,6 +837,13 @@ section > h2 {
   box-shadow: 0 2px 6px rgb(11 31 51 / 0.18);
   pointer-events: none;
 }
+.map-alert {
+  top: auto;
+  bottom: var(--space-6);
+  max-width: calc(100% - var(--space-6));
+  text-align: center;
+}
+
 .map-place {
   pointer-events: auto;
   max-width: calc(100% - 7rem);

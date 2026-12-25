@@ -87,7 +87,8 @@ test('puts the most visited routes first, then follows the chosen order', () => 
   expect(order('soonest')).toEqual(['3', '2', '4', '1'])
 })
 
-test('marks where you are as its own kind of dot', () => {
-  const [you] = nearbyDots({ lat: 22.3, lng: 114.17 }, [])
-  expect(you).toMatchObject({ key: 'you', kind: 'you', lat: 22.3, lng: 114.17 })
+test('marks a chosen place, and leaves where you are to the live location marker', () => {
+  const [place] = nearbyDots({ lat: '22.3', lng: '114.17', name: 'IFC' }, [])
+  expect(place).toMatchObject({ kind: 'end', label: 'IFC', lat: 22.3, lng: 114.17 })
+  expect(nearbyDots(false, [])).toEqual([])
 })
