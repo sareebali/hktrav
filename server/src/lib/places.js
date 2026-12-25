@@ -49,7 +49,9 @@ function merge(found) {
   const places = []
   for (const place of found) {
     if (!place.name || !Number.isFinite(place.lat) || !Number.isFinite(place.lng)) continue
-    const same = (p) => sameName(p.name) === sameName(place.name) && metres(p, place) < SAME_PLACE
+    // A chain's branches can be close together; a landmark pinned twice is still one landmark.
+    const apart = landmarkName(place.name) ? ELSEWHERE : SAME_PLACE
+    const same = (p) => sameName(p.name) === sameName(place.name) && metres(p, place) < apart
     if (!places.some(same)) places.push(place)
   }
   return places.slice(0, LIMIT)
@@ -115,11 +117,28 @@ const words = (name) =>
     .sort()
     .join(' ')
 
-// Overture pins some places it could not locate in Central. When OpenStreetMap has the same
-// name somewhere else and ours is not one branch of a chain, OpenStreetMap's is believed.
+// Areas people tack on to a landmark's name: "Ocean Park, HK", "Times Square Causeway Bay".
+const AREAS =
+  /(\s+(hong\s*kong|hk|island|kowloon|causeway bay|central|wan chai|tsim sha tsui|mong kok))+$/
+
+// "Ocean Park, HK Island" is Ocean Park, or nothing in its own right.
+const landmarkName = (name) => {
+  const head = name.toLowerCase().split(',')[0].trim()
+  const bare = head.replace(AREAS, '')
+  return bare !== name.toLowerCase().trim() && bare
+}
+
+// Overture pins some places it could not locate, often in Central. When OpenStreetMap has the
+// same name somewhere else and ours is not one branch of a chain, OpenStreetMap's is believed.
+// A landmark's name with an area added is not a chain, so that is believed however many there are.
 function misplaced(place, osm) {
-  if (place.copies !== 1 || !place.english) return false
-  const same = osm.filter((l) => l.english && words(l.english) === words(place.english))
+  if (!place.english) return false
+  const bare = landmarkName(place.english)
+  if (place.copies !== 1 && !bare) return false
+  const ours = [place.english, bare].filter(Boolean).map(words)
+  const named = (l) =>
+    [l.english, landmarkName(l.english)].some((n) => n && ours.includes(words(n)))
+  const same = osm.filter((l) => l.english && named(l))
   return same.length > 0 && same.every((l) => metres(l, place) > ELSEWHERE)
 }
 

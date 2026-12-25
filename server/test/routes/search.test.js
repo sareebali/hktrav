@@ -197,6 +197,41 @@ test('trusts OpenStreetMap over a lone place of ours with the same name far away
   expect(body.places.map((p) => [p.name, p.lat])).toEqual([['HKUST (Shaw Auditorium)', 22.3338]])
 })
 
+test('drops our pins of a landmark with an area added to its name, far from the landmark', async () => {
+  await pool.query(
+    'INSERT INTO places (id, name, squashed, kind, address, lat, lng, confidence) VALUES ?',
+    [
+      [
+        ['op1', 'Ocean Park, HK', 'oceanparkhk', 'attraction', 'Kowloon', 22.3107, 114.1702, 0.8],
+        ['op2', 'Ocean Park Hongkong', 'oceanparkhongkong', 'park', '', 22.3911, 114.2061, 0.8],
+        ['op3', 'Ocean Park Hongkong', 'oceanparkhongkong', 'park', '', 22.3689, 114.0779, 0.8],
+        ['op4', 'Ocean Park Tower', 'oceanparktower', 'attraction', '', 22.2337, 114.1705, 0.8],
+      ],
+    ],
+  )
+  lookup.mockImplementation(
+    answer({ landmarks: { features: [landmark('Ocean Park Hong Kong', 22.2474, 114.1763)] } }),
+  )
+  const { body } = await places('ocean park')
+  expect(names(body).sort()).toEqual(['Ocean Park Hong Kong', 'Ocean Park Tower'])
+  await pool.query("DELETE FROM places WHERE id LIKE 'op%'")
+})
+
+test('shows a landmark with an area in its name once, though pinned twice nearby', async () => {
+  await pool.query(
+    'INSERT INTO places (id, name, squashed, kind, address, lat, lng, confidence) VALUES ?',
+    [
+      [
+        ['vp1', 'Peak Trail Hong Kong', 'peaktrailhongkong', 'trail', '', 22.2885, 114.1456, 0.8],
+        ['vp2', 'Peak Trail Hong Kong', 'peaktrailhongkong', 'trail', '', 22.2823, 114.1459, 0.8],
+      ],
+    ],
+  )
+  const { body } = await places('peak trail')
+  expect(names(body)).toEqual(['Peak Trail Hong Kong'])
+  await pool.query("DELETE FROM places WHERE id LIKE 'vp%'")
+})
+
 test('keeps every branch of a chain that OpenStreetMap has elsewhere', async () => {
   lookup.mockImplementation(
     answer({ landmarks: { features: [landmark('Tim Ho Wan', 22.3, 114.17)] } }),
