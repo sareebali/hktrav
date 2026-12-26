@@ -46,7 +46,7 @@ function onError({ code }) {
 
 function watchNow() {
   if (watch !== null || !listeners.size) return
-  if (!navigator.geolocation) {
+  if (!navigator.geolocation?.watchPosition) {
     publish({ error: 'unsupported' })
     return
   }

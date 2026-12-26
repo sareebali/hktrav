@@ -18,6 +18,7 @@ import {
   toFeatures,
 } from '../lib/mapLayers.js'
 import * as live from '../lib/liveLocation.js'
+import { metres } from '../lib/nearestStop.js'
 import { getLang, t } from '../i18n/index.js'
 
 const HONG_KONG = [114.1694, 22.3193]
@@ -25,6 +26,9 @@ const TAP = 44
 const CREDIT_SHOWN = 5000
 const GLIDE = 1000
 const CLOSE = 16
+const JUMP = 1000
+// Room around framed points for the controls on the right and a card along the bottom.
+const FRAME_PADDING = { top: 56, right: 72, bottom: 190, left: 48 }
 // Bundlers move the library away from the worker file it expects beside it.
 setWorkerUrl(workerUrl)
 
@@ -62,6 +66,36 @@ const point = (at) => ({
     : [],
 })
 
+// Moves a marker on from where it was over a second, or jumps when motion is reduced or the
+// gap is too big to be travel. Returns a way to stop it.
+function slide(from, to, apply) {
+  if (!from || reducedMotion() || metres(from, to) > JUMP) {
+    apply(to)
+    return () => {}
+  }
+  let frame
+  const began = performance.now()
+  const step = (now) => {
+    const k = Math.min(1, (now - began) / GLIDE)
+    apply({
+      ...to,
+      lat: from.lat + (to.lat - from.lat) * k,
+      lng: from.lng + (to.lng - from.lng) * k,
+    })
+    if (k < 1) frame = requestAnimationFrame(step)
+  }
+  frame = requestAnimationFrame(step)
+  return () => cancelAnimationFrame(frame)
+}
+
+function busElement() {
+  const element = document.createElement('div')
+  element.className = 'bus'
+  element.innerHTML =
+    '<span class="bus-heading"></span><span class="bus-body"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 21v-3M16 21v-3"/><circle cx="8.5" cy="14.5" r="1"/><circle cx="15.5" cy="14.5" r="1"/></svg></span><span class="bus-label"></span>'
+  return element
+}
+
 function bounds(points) {
   const lngs = points.map((p) => p[0])
   const lats = points.map((p) => p[1])
@@ -76,10 +110,13 @@ export default function MapView({
   lines = [],
   walks = [],
   dots = [],
+  buses = [],
+  frame,
   focus,
   onDotClick,
   onMove,
   onLocate,
+  children,
 }) {
   const mapRef = useRef(null)
   const meRef = useRef(null)
@@ -190,7 +227,7 @@ export default function MapView({
     element.innerHTML = '<div class="me-beam"></div><div class="me-dot"></div>'
     const beam = element.firstChild
     const marker = new Marker({ element })
-    let frame
+    let stopSliding = () => {}
     let turned = 0
     let last = null
     const me = { shown: null }
@@ -211,25 +248,11 @@ export default function MapView({
         )
     }
     const glide = (to) => {
-      cancelAnimationFrame(frame)
-      const from = me.shown
-      if (!from || reducedMotion()) {
-        me.shown = to
+      stopSliding()
+      stopSliding = slide(me.shown, to, (at) => {
+        me.shown = at
         me.draw()
-        return
-      }
-      const began = performance.now()
-      const step = (now) => {
-        const k = Math.min(1, (now - began) / GLIDE)
-        me.shown = {
-          ...to,
-          lat: from.lat + (to.lat - from.lat) * k,
-          lng: from.lng + (to.lng - from.lng) * k,
-        }
-        me.draw()
-        if (k < 1) frame = requestAnimationFrame(step)
-      }
-      frame = requestAnimationFrame(step)
+      })
     }
     const face = (heading) => {
       element.classList.toggle('me-facing', heading != null)
@@ -261,7 +284,7 @@ export default function MapView({
     const leave = live.subscribe(update)
     return () => {
       leave()
-      cancelAnimationFrame(frame)
+      stopSliding()
       marker.remove()
       meRef.current = null
     }
@@ -283,6 +306,50 @@ export default function MapView({
     if (reducedMotion()) map.jumpTo(view)
     else map.easeTo(view)
   }
+
+  // Buses keep their own markers, so each one slides on from where it was drawn last.
+  const busMarkers = useRef(new Map())
+  const busData = JSON.stringify(buses)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const shown = busMarkers.current
+    const next = JSON.parse(busData)
+    for (const [key, bus] of shown) {
+      if (next.some((b) => b.key === key)) continue
+      bus.stop()
+      bus.marker.remove()
+      shown.delete(key)
+    }
+    for (const { key, lat, lng, bearing, label, waiting } of next) {
+      let bus = shown.get(key)
+      if (!bus) {
+        const element = busElement()
+        bus = { element, marker: new Marker({ element }), at: null, stop: () => {} }
+        shown.set(key, bus)
+      }
+      bus.element.classList.toggle('bus-waiting', Boolean(waiting))
+      bus.element.querySelector('.bus-label').textContent = label ?? ''
+      bus.element.querySelector('.bus-heading').style.transform = `rotate(${bearing ?? 0}deg)`
+      const first = !bus.at
+      bus.stop()
+      bus.stop = slide(bus.at, { lat, lng }, (at) => {
+        bus.at = at
+        bus.marker.setLngLat([at.lng, at.lat])
+      })
+      if (first) bus.marker.addTo(map)
+    }
+  }, [busData])
+  useEffect(() => {
+    const shown = busMarkers.current
+    return () => {
+      for (const bus of shown.values()) {
+        bus.stop()
+        bus.marker.remove()
+      }
+      shown.clear()
+    }
+  }, [])
 
   const shownTheme = useRef(theme)
   useEffect(() => {
@@ -310,10 +377,28 @@ export default function MapView({
     else map.easeTo(view)
   }, [focused, lat, lng, again])
 
+  // A page can ask for a few points to be kept in view, such as a stop and its next bus. It is
+  // framed again only when the key changes, so a moving bus doesn't keep pulling the camera.
+  const framing = useRef(frame)
+  useLayoutEffect(() => {
+    framing.current = frame
+  })
+  const frameKey = frame?.key
+  useEffect(() => {
+    const map = mapRef.current
+    const points = framing.current?.points.map((p) => [p.lng, p.lat])
+    if (!map || !points?.length) return
+    map.fitBounds(bounds(points), {
+      padding: FRAME_PADDING,
+      maxZoom: CLOSE,
+      animate: !reducedMotion(),
+    })
+  }, [frameKey])
+
   const fit = JSON.stringify(fitPoints({ lines, walks, dots }))
   useEffect(() => {
     const map = mapRef.current
-    if (!map || focused) return
+    if (!map || focused || framing.current) return
     const points = JSON.parse(fit)
     if (points.length) {
       map.fitBounds(bounds(points), { padding: 48, maxZoom: 16, animate: !reducedMotion() })
@@ -366,6 +451,7 @@ export default function MapView({
           </svg>
         </button>
       </div>
+      {children}
       {off && follow && (
         <p className="map-hint map-alert" role="status">
           {t('map.locationOff')}

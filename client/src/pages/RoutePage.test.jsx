@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import RoutePage from './RoutePage.jsx'
@@ -7,7 +7,7 @@ const drawn = vi.hoisted(() => ({ props: null }))
 vi.mock('../components/MapView.jsx', () => ({
   default: (props) => {
     drawn.props = props
-    return null
+    return props.children ?? null
   },
 }))
 
@@ -227,4 +227,19 @@ test('draws the route along the roads it takes when that is known', async () => 
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Map' }))
   await waitFor(() => expect(drawn.props?.lines).toEqual([shape]))
+})
+
+test('the map shows the nearest stop’s next bus, where it probably is, and takes taps on stops', async () => {
+  at(22.3301)
+  serve({ eta: 3 })
+  show()
+  await expanded(3)
+  fireEvent.click(screen.getByRole('button', { name: 'Map' }))
+  const card = await screen.findByRole('region', { name: 'STOP 3' })
+  await waitFor(() => expect(card).toHaveTextContent('Next bus: 3 min'))
+  expect(card).toHaveTextContent('You’re at this stop')
+  expect(drawn.props.buses).toHaveLength(1)
+  act(() => drawn.props.onDotClick('1'))
+  expect(stopButton(1)).toHaveAttribute('aria-expanded', 'true')
+  expect(await screen.findByRole('region', { name: 'STOP 1' })).toBeInTheDocument()
 })

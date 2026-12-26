@@ -353,3 +353,62 @@ test('folds the map credits to a button a few seconds after the map loads', () =
   expect(credit).not.toHaveClass('maplibregl-compact-show')
   vi.useRealTimers()
 })
+
+const bus = (lat, extra = {}) => ({
+  key: 'bus-0',
+  lat,
+  lng: 114.17,
+  bearing: 90,
+  label: '3 min',
+  ...extra,
+})
+const busMarkers = () => markers.filter((m) => m.element.classList.contains('bus'))
+
+test('draws the buses it is given, turned the way they travel, and moves them', () => {
+  reduced = true
+  const view = render(<MapView dots={dots} buses={[bus(22.3)]} />)
+  const [marker] = busMarkers()
+  expect(marker.at).toEqual([114.17, 22.3])
+  expect(marker.element).toHaveTextContent('3 min')
+  expect(marker.element.querySelector('.bus-heading').style.transform).toBe('rotate(90deg)')
+  view.rerender(<MapView dots={dots} buses={[bus(22.31, { label: '2 min' })]} />)
+  expect(busMarkers()).toHaveLength(1)
+  expect(marker.at).toEqual([114.17, 22.31])
+  expect(marker.element).toHaveTextContent('2 min')
+  view.rerender(<MapView dots={dots} buses={[]} />)
+  expect(marker.map).toBeNull()
+})
+
+test('marks a bus still waiting at the start of its route', () => {
+  render(<MapView dots={dots} buses={[bus(22.3, { waiting: true })]} />)
+  expect(busMarkers()[0].element).toHaveClass('bus-waiting')
+})
+
+test('shows what the page puts over the map', () => {
+  render(
+    <MapView dots={dots}>
+      <p>Next bus in 3 min</p>
+    </MapView>,
+  )
+  expect(screen.getByText('Next bus in 3 min')).toBeInTheDocument()
+})
+
+test('frames the points it is given, again only when their key changes', () => {
+  const stopAndBus = [
+    { lat: 22.3, lng: 114.17 },
+    { lat: 22.32, lng: 114.16 },
+  ]
+  const view = render(<MapView dots={dots} frame={{ key: 'a', points: stopAndBus }} />)
+  const [map] = maps
+  const fits = () => map.calls.filter(([name]) => name === 'fitBounds')
+  expect(fits()).toHaveLength(1)
+  expect(fits()[0][1]).toEqual([
+    [114.16, 22.3],
+    [114.17, 22.32],
+  ])
+  const moved = [stopAndBus[0], { lat: 22.319, lng: 114.16 }]
+  view.rerender(<MapView dots={dots} frame={{ key: 'a', points: moved }} />)
+  expect(fits()).toHaveLength(1)
+  view.rerender(<MapView dots={dots} frame={{ key: 'b', points: moved }} />)
+  expect(fits()).toHaveLength(2)
+})

@@ -11,7 +11,7 @@ test('picks the closest stop', () => {
   expect(nearestStop(stops, { lat: 22.309, lng: 114.17 })).toBe(2)
 })
 
-test('gives up beyond 1.5 km or without a location', () => {
-  expect(nearestStop(stops, { lat: 22.4, lng: 114.17 })).toBeNull()
+test('picks the closest stop however far away you are, and none without a location', () => {
+  expect(nearestStop(stops, { lat: 22.4, lng: 114.17 })).toBe(2)
   expect(nearestStop(stops, null)).toBeNull()
 })

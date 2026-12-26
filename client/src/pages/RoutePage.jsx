@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { variantKey } from '../api/eta.js'
+import { targetKey, variantKey } from '../api/eta.js'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
 import MapPane, { LazyMap } from '../components/MapPane.jsx'
+import RouteMap from '../components/RouteMap.jsx'
 import OperatorBadge from '../components/OperatorBadge.jsx'
 import ShareButton from '../components/ShareButton.jsx'
 import Sheet from '../components/Sheet.jsx'
 import Skeleton from '../components/Skeleton.jsx'
-import StopTimeline from '../components/StopTimeline.jsx'
+import StopTimeline, { stopTarget } from '../components/StopTimeline.jsx'
 import Timetable from '../components/Timetable.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useGeolocation } from '../hooks/useGeolocation.js'
+import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useMediaQuery } from '../hooks/useMediaQuery.js'
 import { nearestStop } from '../lib/nearestStop.js'
 import { recordVisit } from '../lib/visits.js'
@@ -31,6 +33,24 @@ function RouteView() {
   const [mapOpen, setMapOpen] = useState(false)
   const [timesOpen, setTimesOpen] = useState(false)
 
+  const data = detail.data
+  const stops = data?.stops ?? []
+  const fromLink = stops.some((s) => s.seq === asked) ? asked : null
+  // Wait for the location before choosing, so the open stop doesn't jump.
+  const expanded =
+    tapped ?? fromLink ?? (geo.loading ? null : (nearestStop(stops, geo.coords) ?? stops[0]?.seq))
+  const open = stops.find((s) => s.seq === expanded)
+  const variant = data && {
+    co: data.co,
+    route: data.route,
+    bound: data.bound,
+    serviceType: data.serviceType,
+    destination: data.destination,
+    operator: data.operator,
+  }
+  const target = open && stopTarget(variant, open)
+  const live = useLiveEtas(target ? [target] : [])
+
   const counted = useRef(false)
   const loaded = detail.data && variantKey(detail.data)
   useEffect(() => {
@@ -43,23 +63,7 @@ function RouteView() {
   if (detail.error) {
     return <ErrorState message={t('route.loadFailed')} onRetry={detail.retry} />
   }
-  const data = detail.data
   if (!data) return <Skeleton rows={6} />
-
-  const { stops } = data
-  const { co: operatorCo, destination, operator } = data
-  const variant = {
-    co: operatorCo,
-    route: data.route,
-    bound: data.bound,
-    serviceType: data.serviceType,
-    destination,
-    operator,
-  }
-  const fromLink = stops.some((s) => s.seq === asked) ? asked : null
-  // Wait for the location before choosing, so the open stop doesn't jump.
-  const expanded =
-    tapped ?? fromLink ?? (geo.loading ? null : (nearestStop(stops, geo.coords) ?? stops[0]?.seq))
 
   const variants = list.data?.variants ?? []
   const others = variants.filter((v) => v.bound !== data.bound)
@@ -68,8 +72,9 @@ function RouteView() {
 
   const located = stops.filter((s) => s.lat !== null)
   const here = located.find((s) => s.seq === expanded)
+  const path = data.shape ?? located.map((s) => [s.lat, s.lng])
   const map = {
-    lines: [data.shape ?? located.map((s) => [s.lat, s.lng])],
+    lines: [path],
     dots: located.map((s) => ({
       key: s.seq,
       lat: s.lat,
@@ -129,15 +134,40 @@ function RouteView() {
       {timesOpen && (
         <Timetable path={`/api/routes/${co}/${route}/${bound}/${serviceType}/timetable`} />
       )}
-      <MapPane {...map} />
-      {!desktop && mapOpen && (
-        <Sheet label={t('route.map')} onClose={() => setMapOpen(false)}>
-          <LazyMap {...map} />
-        </Sheet>
+      {(desktop || mapOpen) && (
+        <RouteMapIn
+          View={desktop ? MapPane : LazyMap}
+          sheet={!desktop}
+          onClose={() => setMapOpen(false)}
+          map={map}
+          path={path}
+          stops={stops}
+          stop={open}
+          live={live}
+          etas={target && live.byKey.get(targetKey(target))}
+          fallback={geo.coords}
+          onSelect={setTapped}
+        />
       )}
 
-      <StopTimeline variant={variant} stops={stops} expanded={expanded} onExpand={setTapped} />
+      <StopTimeline
+        variant={variant}
+        stops={stops}
+        expanded={expanded}
+        onExpand={setTapped}
+        live={live}
+      />
     </>
+  )
+}
+
+// On a phone the map opens in a sheet; on a desktop it fills the pane beside the list.
+function RouteMapIn({ sheet, onClose, ...props }) {
+  if (!sheet) return <RouteMap {...props} />
+  return (
+    <Sheet label={t('route.map')} onClose={onClose}>
+      <RouteMap {...props} />
+    </Sheet>
   )
 }
 

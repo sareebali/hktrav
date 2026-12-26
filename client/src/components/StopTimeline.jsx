@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { formatClock, isScheduled, targetKey } from '../api/eta.js'
 import { useFavourites } from '../hooks/useFavourites.js'
-import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { Countdown } from './Countdown.jsx'
 import OperatorBadge from './OperatorBadge.jsx'
 import ScheduledNote from './ScheduledNote.jsx'
@@ -10,15 +9,16 @@ import StaleNotice from './StaleNotice.jsx'
 import Star from './Star.jsx'
 import { t } from '../i18n/index.js'
 
-function StopDetail({ variant, stop }) {
-  const target = {
-    ...variant,
-    stopId: stop.stopId,
-    seq: stop.seq,
-    partnerStopId: stop.partnerStopId,
-    partnerBound: stop.partnerBound,
-  }
-  const live = useLiveEtas([target])
+export const stopTarget = (variant, stop) => ({
+  ...variant,
+  stopId: stop.stopId,
+  seq: stop.seq,
+  partnerStopId: stop.partnerStopId,
+  partnerBound: stop.partnerBound,
+})
+
+function StopDetail({ variant, stop, live }) {
+  const target = stopTarget(variant, stop)
   const etas = live.byKey.get(targetKey(target))
   const favourites = useFavourites()
   const id = targetKey(target)
@@ -34,9 +34,7 @@ function StopDetail({ variant, stop }) {
             <span key={i}>
               <Countdown eta={eta} small={i > 0} />
               {eta?.eta && <span className="row-detail">{formatClock(eta.eta)}</span>}
-              {stop.partnerStopId && eta && (
-                <OperatorBadge operator={eta.co} />
-              )}
+              {stop.partnerStopId && eta && <OperatorBadge operator={eta.co} />}
               {eta?.eta && isScheduled(eta) && <ScheduledNote />}
             </span>
           ))
@@ -59,7 +57,9 @@ function StopDetail({ variant, stop }) {
         </button>
       )}
       <p>
-        {stop.fare === null ? t('route.fareNone') : t('route.fareFrom', { fare: stop.fare.toFixed(1) })}
+        {stop.fare === null
+          ? t('route.fareNone')
+          : t('route.fareFrom', { fare: stop.fare.toFixed(1) })}
       </p>
       <div className="route-actions">
         <button type="button" className="button" aria-pressed={saved} onClick={toggle}>
@@ -81,7 +81,8 @@ function StopDetail({ variant, stop }) {
   )
 }
 
-export default function StopTimeline({ variant, stops, expanded, onExpand }) {
+// The open stop's times come from the page, which shares them with the map.
+export default function StopTimeline({ variant, stops, expanded, onExpand, live }) {
   const current = useRef(null)
   const scrolled = useRef(false)
 
@@ -107,7 +108,7 @@ export default function StopTimeline({ variant, stops, expanded, onExpand }) {
               <span className="stop-seq">{stop.seq}</span>
               <span>{stop.name ?? t('route.unnamedStop')}</span>
             </button>
-            {open && <StopDetail variant={variant} stop={stop} />}
+            {open && <StopDetail variant={variant} stop={stop} live={live} />}
           </li>
         )
       })}
