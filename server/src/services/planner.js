@@ -9,8 +9,8 @@ const WALK_PER_MINUTE = 80
 const DETOUR = 1.3
 const CHANGE = 5
 const MAX_JOURNEYS = 8
-// Journeys that differ only in a short hop to the same main bus crowd out real alternatives.
-const PER_MAIN_RIDE = 2
+// Journeys that differ only in a short hop on or off the same bus crowd out real alternatives.
+const PER_ROUTE = 2
 const WALK_ONLY = 300
 // A change is only worth showing when it is not much slower than going direct.
 const SLOWER_TRANSFER = 20
@@ -315,18 +315,17 @@ export function buildPlanner(rows, variants, timetables = [], shapes = [], holid
         (j) => j.minutes <= fastest + SLOWER_TRANSFER,
       )
       const seen = new Set()
-      const mains = new Map()
+      const uses = new Map()
       const journeys = [...straight.values(), ...changing]
         .sort((a, b) => a.minutes - b.minutes)
         .filter((j) => {
           const chain = j.legs.map((l) => l.route).join('>')
           if (seen.has(chain)) return false
           seen.add(chain)
-          const main = j.legs.reduce((a, b) => (b.minutes > a.minutes ? b : a))
-          const key = `${main.co}|${main.route}`
-          const count = mains.get(key) ?? 0
-          mains.set(key, count + 1)
-          return count < PER_MAIN_RIDE
+          const routes = j.legs.map((l) => `${l.co}|${l.route}`)
+          if (routes.some((r) => (uses.get(r) ?? 0) >= PER_ROUTE)) return false
+          for (const r of routes) uses.set(r, (uses.get(r) ?? 0) + 1)
+          return true
         })
         .slice(0, MAX_JOURNEYS)
       return { walkOnly: null, journeys }

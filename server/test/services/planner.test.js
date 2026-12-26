@@ -109,6 +109,12 @@ test('keeps at most two journeys that share their main ride, so others still sho
   expect(journeys.map(chain)).toContainEqual(['X', 'Y'])
 })
 
+test('keeps at most two journeys that share their first bus too', () => {
+  const onward = Array.from({ length: 4 }, (_, i) => ['KMB', `G${i}`, ['s2', 's4']])
+  const journeys = between(wider(['KMB', 'H', ['s1', 's2']], ...onward), 's1', 's4')
+  expect(journeys.filter((j) => j.legs[0].route === 'H')).toHaveLength(2)
+})
+
 test('walks to, between and from the buses', () => {
   const [journey] = plan('s1', 's5')
   expect(journey.steps.map((s) => s.type)).toEqual(['walk', 'bus', 'walk', 'bus', 'walk'])
