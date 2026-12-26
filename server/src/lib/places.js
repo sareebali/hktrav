@@ -1,3 +1,4 @@
+import { landmarkName } from './areas.js'
 import { inSimplified } from './chinese.js'
 import { CJK, english } from './english.js'
 
@@ -117,17 +118,6 @@ const words = (name) =>
     .sort()
     .join(' ')
 
-// Areas people tack on to a landmark's name: "Ocean Park, HK", "Times Square Causeway Bay".
-const AREAS =
-  /(\s+(hong\s*kong|hk|island|kowloon|causeway bay|central|wan chai|tsim sha tsui|mong kok))+$/
-
-// "Ocean Park, HK Island" is Ocean Park, or nothing in its own right.
-const landmarkName = (name) => {
-  const head = name.toLowerCase().split(',')[0].trim()
-  const bare = head.replace(AREAS, '')
-  return bare !== name.toLowerCase().trim() && bare
-}
-
 // Overture pins some places it could not locate, often in Central. When OpenStreetMap has the
 // same name somewhere else and ours is not one branch of a chain, OpenStreetMap's is believed.
 // A landmark's name with an area added is not a chain, so that is believed however many there are.
@@ -153,18 +143,21 @@ async function photon(text, near, lang) {
   )
   if (!res.ok) throw new Error(`landmark lookup ${res.status}`)
   const shown = lang === 'en' ? english : chineseName
-  return ((await res.json()).features ?? [])
-    .filter(({ properties: p }) => p.state === 'Hong Kong' || p.city === 'Hong Kong')
-    .map(({ properties: p, geometry }) => ({
-      name: shown(p.name),
-      english: english(p.name),
-      address: [shown(p.street), shown(p.district)]
-        .filter(Boolean)
-        .join(lang === 'en' ? ', ' : ' '),
-      lat: geometry.coordinates[1],
-      lng: geometry.coordinates[0],
-      kind: p.osm_value,
-    }))
+  return (
+    ((await res.json()).features ?? [])
+      // Named "香港 Hong Kong" when no language is asked for.
+      .filter(({ properties: p }) => [p.state, p.city].some((n) => n?.includes('Hong Kong')))
+      .map(({ properties: p, geometry }) => ({
+        name: shown(p.name),
+        english: english(p.name),
+        address: [shown(p.street), shown(p.district)]
+          .filter(Boolean)
+          .join(lang === 'en' ? ', ' : ' '),
+        lat: geometry.coordinates[1],
+        lng: geometry.coordinates[0],
+        kind: p.osm_value,
+      }))
+  )
 }
 
 async function landmarks(text, near, lang) {

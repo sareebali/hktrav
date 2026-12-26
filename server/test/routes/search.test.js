@@ -232,6 +232,21 @@ test('shows a landmark with an area in its name once, though pinned twice nearby
   await pool.query("DELETE FROM places WHERE id LIKE 'vp%'")
 })
 
+test('keeps two branches whose names have a shop number after a comma', async () => {
+  await pool.query(
+    'INSERT INTO places (id, name, squashed, kind, address, lat, lng, confidence) VALUES ?',
+    [
+      [
+        ['sb1', 'Brew Bar, Shop 3', 'brewbarshop3', 'cafe', '', 22.28, 114.158, 0.8],
+        ['sb2', 'Brew Bar, Shop 3', 'brewbarshop3', 'cafe', '', 22.284, 114.158, 0.8],
+      ],
+    ],
+  )
+  const { body } = await places('brew bar')
+  expect(names(body)).toEqual(['Brew Bar, Shop 3', 'Brew Bar, Shop 3'])
+  await pool.query("DELETE FROM places WHERE id LIKE 'sb%'")
+})
+
 test('keeps every branch of a chain that OpenStreetMap has elsewhere', async () => {
   lookup.mockImplementation(
     answer({ landmarks: { features: [landmark('Tim Ho Wan', 22.3, 114.17)] } }),
@@ -336,7 +351,8 @@ test('asks OpenStreetMap in Chinese and shows the Chinese half of its bilingual 
               name: '尖沙咀鐘樓 Tsim Sha Tsui Clock Tower',
               street: '梳士巴利道 Salisbury Road',
               district: '油尖旺區 Yau Tsim Mong District',
-              state: 'Hong Kong',
+              // Without a language OpenStreetMap names Hong Kong in both.
+              state: '香港 Hong Kong',
               osm_value: 'tower',
             },
           },
