@@ -419,3 +419,30 @@ test('one place under two spellings is listed once, and stray symbols are droppe
   const { body } = await places('ocean park pavilion')
   expect(names(body)).toEqual(['Ocean Park Pavilion, HK'])
 })
+
+test('puts a place named exactly what was typed before longer names that start with it', async () => {
+  await pool.query(
+    'INSERT INTO places (id, name, squashed, kind, address, lat, lng, confidence, name_zh, squashed_zh) VALUES ?',
+    [
+      [
+        [
+          'zx1',
+          '',
+          '',
+          'hotel',
+          '',
+          22.2338,
+          114.1707,
+          0.97,
+          '浪花公園萬豪酒店',
+          '浪花公園萬豪酒店',
+        ],
+        ['zx2', '', '', 'park', '', 22.2459, 114.1755, 0.95, '浪花公園怡慶坊', '浪花公園怡慶坊'],
+        ['zx3', '', '', 'park', '', 22.2332, 114.1702, 0.67, '浪花公園', '浪花公園'],
+      ],
+    ],
+  )
+  const { body } = await inChinese('浪花公園')
+  expect(body.places[0].name).toBe('浪花公園')
+  await pool.query("DELETE FROM places WHERE id LIKE 'zx%'")
+})

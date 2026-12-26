@@ -73,13 +73,15 @@ async function ourPlaces(db, text, near, lang) {
        (SELECT COUNT(*) FROM places same
          WHERE same.squashed <> '' AND same.squashed = places.squashed) AS copies
      FROM places WHERE ${match}
-     ORDER BY ${chinese ? 'squashed_zh' : 'squashed'} LIKE ? DESC,
+     ORDER BY ${chinese ? 'squashed_zh' : 'squashed'} = ? DESC,
+       ${chinese ? 'squashed_zh' : 'squashed'} LIKE ? DESC,
        (LOWER(${chinese ? 'COALESCE(name_zh, name)' : 'name'}) LIKE ? OR
         LOWER(${chinese ? 'COALESCE(name_zh, name)' : 'name'}) LIKE ?) DESC, ${closest}
      LIMIT ${OURS}`,
     [
       ...(chinese ? [`%${like(squashed)}%`] : []),
       `%${like(squashed)}%`,
+      squashed,
       `${like(squashed)}%`,
       `${word}%`,
       `% ${word}%`,
