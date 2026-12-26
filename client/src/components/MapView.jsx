@@ -27,8 +27,9 @@ const CREDIT_SHOWN = 5000
 const GLIDE = 1000
 const CLOSE = 16
 const JUMP = 1000
-// Room around framed points for the controls on the right and a card along the bottom.
-const FRAME_PADDING = { top: 56, right: 72, bottom: 190, left: 48 }
+// Room around framed points for the controls on the right, and a card along the bottom with
+// a bus and its label just above it.
+const FRAME_PADDING = { top: 56, right: 72, bottom: 250, left: 48 }
 // Bundlers move the library away from the worker file it expects beside it.
 setWorkerUrl(workerUrl)
 
