@@ -68,7 +68,7 @@ test('uses the page’s location until the live one comes', () => {
 })
 
 test('draws the next two buses where they probably are, with their minutes', () => {
-  show()
+  show({ etas: [inMinutes(2), inMinutes(7)] })
   const buses = drawn.props.buses
   expect(buses.map((b) => b.label)).toEqual(['2 min', '7 min'])
   // Two minutes at about 300 m a minute is 600 m before the stop.
@@ -124,4 +124,19 @@ test('keeps the stop and its next bus in view, framed once the bus is known', ()
   expect(frame.points).toHaveLength(2)
   expect(frame.points[1].lat).toBeCloseTo(drawn.props.buses[0].lat)
   expect(focus).toBeUndefined()
+})
+
+test('moves the times on with the stop list, every 15 seconds, while the buses glide each second', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-27T10:00:00Z'))
+  const eta = [{ eta: '2026-12-27T10:02:05Z' }]
+  show({ etas: eta })
+  expect(screen.getByText('Next bus: 3 min')).toBeInTheDocument()
+  const before = drawn.props.buses[0].lat
+  act(() => vi.advanceTimersByTime(6000))
+  expect(screen.getByText('Next bus: 3 min')).toBeInTheDocument()
+  expect(drawn.props.buses[0].lat).not.toBe(before)
+  act(() => vi.advanceTimersByTime(9000))
+  expect(screen.getByText('Next bus: 2 min')).toBeInTheDocument()
+  vi.useRealTimers()
 })

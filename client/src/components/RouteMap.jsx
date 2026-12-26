@@ -51,14 +51,18 @@ function nextBuses(live, etas, now) {
 // The route on the map, with the chosen stop's next buses, how far you are from it, and where
 // its next two buses probably are.
 export default function RouteMap({ View, map, path, stops, stop, live, etas, fallback, onSelect }) {
+  // Buses glide each second; the minutes move on with the stop list's, on the same 15 s clock.
   const now = useNow(TICK)
+  const shownNow = useNow()
   const you = useLiveCoords() ?? fallback
   const [moving, setMoving] = useState(() => load(MOVING, true, (v) => typeof v === 'boolean'))
   const located = stops.filter((s) => s.lat !== null)
   const buses = moving
     ? estimateBuses({ path, stops: located, seq: stop?.seq, etas, now }).map((bus) => ({
         ...bus,
-        label: bus.waiting ? t('route.busWaiting') : minutes(bus.minutes),
+        label: bus.waiting
+          ? t('route.busWaiting')
+          : minutes(bus.minutes + (now - shownNow) / 60000),
       }))
     : []
   const toggle = () => {
@@ -96,7 +100,7 @@ export default function RouteMap({ View, map, path, stops, stop, live, etas, fal
             </button>
           </div>
           <p className="route-map-next" aria-live="polite">
-            {nextBuses(live, etas, now)}
+            {nextBuses(live, etas, shownNow)}
           </p>
           {distanceText && <p className="row-detail">{distanceText}</p>}
           {moving && buses.length > 0 && (

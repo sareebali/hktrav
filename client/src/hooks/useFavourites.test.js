@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { useFavourites } from './useFavourites.js'
 
-const item = (id) => ({ id, route: id })
+const item = (id) => ({ id, route: id, operator: 'KMB' })
 const ids = (hook) => hook.result.current.items.map((i) => i.id)
 
 test('persists across remounts without duplicates', () => {
@@ -50,12 +50,12 @@ test('survives corrupt or blocked storage', () => {
 })
 
 test('skips saved entries that are not a bus', () => {
-  localStorage.setItem('favourites:v1', JSON.stringify([{}, { id: 7 }, item('a')]))
+  localStorage.setItem('favourites:v1', JSON.stringify([{}, { id: 7 }, { id: 'x' }, item('a')]))
   expect(ids(renderHook(() => useFavourites()))).toEqual(['a'])
 })
 
 test('reads buses saved before ids carried the stop position', () => {
-  const old = { id: 'KMB|1A|O|1|S2', stopId: 'S2', seq: 2 }
+  const old = { id: 'KMB|1A|O|1|S2', stopId: 'S2', seq: 2, operator: 'KMB' }
   localStorage.setItem('favourites:v1', JSON.stringify([old, { ...old, id: 'KMB|1A|O|1|S2|2' }]))
   const { result } = renderHook(() => useFavourites())
   expect(result.current.items.map((i) => i.id)).toEqual(['KMB|1A|O|1|S2|2'])

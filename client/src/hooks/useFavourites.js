@@ -10,7 +10,7 @@ const upgrade = (item) =>
 
 const read = () => {
   const items = load(KEY, [], isList)
-    .filter((i) => typeof i.id === 'string')
+    .filter((i) => typeof i.id === 'string' && typeof i.operator === 'string')
     .map(upgrade)
   return [...new Map(items.map((i) => [i.id, i])).values()]
 }
