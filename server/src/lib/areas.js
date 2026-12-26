@@ -1,6 +1,6 @@
 // Areas people tack on to a place's name: "Ocean Park, HK", "Cheung Sha Beach, Lantau Island".
 const AREA =
-  '(hong\\s*kong( island)?|hk( island)?|kowloon|new territories|lantau( island)?|causeway bay|central|wan chai|tsim sha tsui|tst|mong kok)'
+  '(hong\\s*kong( island)?|hk( island)?|kowloon|new territories|lantau( islands?)?|causeway bay|central|wan chai|tsim sha tsui|tst|mong kok)'
 const ONLY_AREAS = new RegExp(`^${AREA}(\\s+${AREA})*$`)
 const TRAILING_AREAS = new RegExp(`(\\s*[-–—|]?\\s+${AREA})+$`)
 

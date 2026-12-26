@@ -22,6 +22,9 @@ test('knows a pin is outside the area its name gives', () => {
     true,
   )
   expect(outsideItsArea('Ocean Park, HK Island', { lat: 22.3689, lng: 114.0779 })).toBe(true)
+  expect(
+    outsideItsArea('Tiger Roar Rock River Lantau Islands', { lat: 22.2507, lng: 114.1919 }),
+  ).toBe(true)
   expect(outsideItsArea('Shui Hau Wan, Lantau Island', { lat: 22.222, lng: 113.92 })).toBe(false)
   expect(outsideItsArea('Ocean Park, HK', { lat: 22.3107, lng: 114.1702 })).toBe(false)
   expect(outsideItsArea('Lantau Peak', { lat: 22.249, lng: 113.92 })).toBe(false)
