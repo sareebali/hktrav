@@ -150,3 +150,33 @@ test('keeps Chinese names and addresses as written, including places with no Eng
     },
   ])
 })
+
+test('leaves out pins of a landmark far from the landmark', async () => {
+  const pin = (id, lat, lng) => ({
+    id,
+    name: 'Ocean Park',
+    kind: 'amusement_park',
+    street: '180 Wong Chuk Hang Rd',
+    locality: 'Hong Kong',
+    lat,
+    lng,
+    confidence: 0.9,
+  })
+  const park = [
+    pin('op1', 22.234, 114.172),
+    pin('op2', 22.236, 114.172),
+    pin('op3', 22.238, 114.17),
+  ]
+  const stray = pin('op4', 22.391, 114.206)
+  const beach = {
+    ...pin('b1', 22.2896, 114.2087),
+    name: 'Cheung Sha Beach, Lantau Island',
+    kind: 'beach',
+  }
+  await importOverture(pool, {
+    release: '2026-12-16.0',
+    read: async () => [...park, stray, beach],
+  })
+  const [stored] = await pool.query('SELECT id FROM places ORDER BY id')
+  expect(stored.map((p) => p.id)).toEqual(['op1', 'op2', 'op3'])
+})

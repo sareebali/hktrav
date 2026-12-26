@@ -2,6 +2,7 @@ import { DuckDBInstance } from '@duckdb/node-api'
 import { transaction } from '../db/write.js'
 import { CJK, english, tidyAddress } from '../lib/english.js'
 import { fetchJson } from './http.js'
+import { dropStrays } from './strays.js'
 
 // Overture Maps' open places data, drawn from Meta, Microsoft and others, released monthly.
 const CATALOG = 'https://stac.overturemaps.org/catalog.json'
@@ -13,7 +14,7 @@ const DEFAULT_SPOT = 10
 // Places a few metres off one of those spots were pinned the same way.
 const SPOT_SIZE = 0.0003
 // Raised whenever the rules above change, so a release already stored is read again.
-const RULES = 4
+const RULES = 5
 const LOCATED =
   /\d|\b(rd|road|st|street|ave|avenue|lane|drive|path|plaza|centre|center|building|house|tower|mansion|estate|court)\b/i
 
@@ -83,7 +84,20 @@ export async function importOverture(pool, { release, read = readPlaces } = {}) 
   const spots = crowds.filter((c) => c.length >= DEFAULT_SPOT).map(([p]) => p)
   const onSpot = ([, , , , , lat, lng]) =>
     spots.some((s) => Math.abs(s[5] - lat) < SPOT_SIZE && Math.abs(s[6] - lng) < SPOT_SIZE)
-  const kept = places.filter((p) => LOCATED.test(p[4]) || !onSpot(p))
+  const located = places.filter((p) => LOCATED.test(p[4]) || !onSpot(p))
+  const wanted = new Set(
+    dropStrays(
+      located.map((row) => ({
+        row,
+        name: row[1],
+        zh: row[8],
+        kind: row[3],
+        lat: row[5],
+        lng: row[6],
+      })),
+    ).map((p) => p.row),
+  )
+  const kept = located.filter((p) => wanted.has(p))
   if (!kept.length) throw new Error(`Overture ${release} returned no places`)
 
   await transaction(pool, async (conn) => {
