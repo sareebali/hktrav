@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import { withoutPlaces } from './lib/analytics.js'
+import { keepUpdated } from './lib/updates.js'
 import './styles/tokens.css'
 import './styles/base.css'
 
@@ -16,3 +17,5 @@ createRoot(document.getElementById('root')).render(
     <Analytics beforeSend={withoutPlaces} />
   </StrictMode>,
 )
+
+keepUpdated()
