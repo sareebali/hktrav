@@ -55,6 +55,8 @@ or stop cannot be matched, no fare is shown.
 
 **Hosting and automation**
 - Vercel for the site and API
+- Vercel Web Analytics counts visits, without cookies. Locations, searches and stops are removed
+  from page addresses before they are sent
 - GitHub Actions run lint, tests and the build on each push, and refresh the data daily
 
 ## Local setup

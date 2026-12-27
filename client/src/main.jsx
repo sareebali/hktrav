@@ -1,7 +1,9 @@
 import '@fontsource-variable/atkinson-hyperlegible-next'
+import { Analytics } from '@vercel/analytics/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
+import { withoutPlaces } from './lib/analytics.js'
 import './styles/tokens.css'
 import './styles/base.css'
 
@@ -11,5 +13,6 @@ window.caches?.delete('tiles')
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />
+    <Analytics beforeSend={withoutPlaces} />
   </StrictMode>,
 )
