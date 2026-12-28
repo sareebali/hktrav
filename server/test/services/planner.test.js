@@ -3,7 +3,17 @@ import { buildPlanner } from '../../src/services/planner.js'
 
 const north = (metres) => 22.3 + metres / 111320
 const at = (metres) => ({ lat: north(metres), lng: 114.17 })
-const places = { s1: 0, s2: 2000, s3: 4000, s3b: 4060, s4: 8000, s5: 6000, far: 14000 }
+const places = {
+  s1: 0,
+  s1b: -150,
+  s2: 2000,
+  s3: 4000,
+  s3b: 4060,
+  s4: 8000,
+  s5: 6000,
+  far: 14000,
+  way: 40000,
+}
 
 const variants = []
 const rows = []
@@ -262,4 +272,23 @@ test('a journey with an unknown fare comes after the priced ones', () => {
   const p = wider(['KMB', 'FREE?', ['s1', 's4'], null], ['KMB', 'DEAR', ['s1', 's4'], 20])
   const cheapest = p.plan({ from: at(places.s1), to: at(places.s4), sort: 'cheapest' }).journeys
   expect(cheapest.map(chain).at(-1)).toEqual(['FREE?'])
+})
+
+test('the cheapest order still leaves out a much slower trip', () => {
+  // With no direct bus, the quickest pair of buses is what a slow one is measured against.
+  const p = wider(['KMB', 'LOOP', ['s1', 'way', 's3'], 1])
+  const cheapest = p.plan({ from: at(places.s1), to: at(places.s4), sort: 'cheapest' }).journeys
+  expect(cheapest.map(chain)).not.toContainEqual(['LOOP', 'Y'])
+  expect(cheapest.map(chain)).toContainEqual(['X', 'Y'])
+})
+
+test('most direct ranks by time before walking among trips with as many changes', () => {
+  const p = wider(['KMB', 'NEAR', ['s1', 'far', 's4']], ['KMB', 'QUICK', ['s1b', 's4']])
+  const ends = { from: at(places.s1), to: at(places.s4) }
+  expect(
+    p
+      .plan({ ...ends, sort: 'direct' })
+      .journeys.map(chain)
+      .slice(0, 2),
+  ).toEqual([['QUICK'], ['NEAR']])
 })

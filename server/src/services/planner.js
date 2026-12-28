@@ -30,8 +30,7 @@ const CELL = 0.002
 const priced = (j) => j.fare ?? Infinity
 const ORDERS = {
   fastest: (a, b) => a.minutes - b.minutes,
-  direct: (a, b) =>
-    a.legs.length - b.legs.length || a.walkMetres - b.walkMetres || a.minutes - b.minutes,
+  direct: (a, b) => a.legs.length - b.legs.length || a.minutes - b.minutes,
   cheapest: (a, b) => priced(a) - priced(b) || a.minutes - b.minutes,
 }
 const RELOAD_AFTER = 6 * 3600 * 1000
@@ -318,10 +317,10 @@ export function buildPlanner(rows, variants, timetables = [], shapes = [], holid
       const starts = reachable(near(from, walkRadius))
       const ends = reachable(near(to, walkRadius))
       const straight = direct(starts, ends, now, points)
-      const fastest = Math.min(...[...straight.values()].map((j) => j.minutes))
-      const changing = transfers(starts, ends, straight, now, points).filter(
-        (j) => j.minutes <= fastest + SLOWER_TRANSFER,
-      )
+      const pairs = transfers(starts, ends, straight, now, points)
+      // With no direct bus the quickest pair of buses is the yardstick, or nothing is left out.
+      const fastest = Math.min(...[...straight.values(), ...pairs].map((j) => j.minutes))
+      const changing = pairs.filter((j) => j.minutes <= fastest + SLOWER_TRANSFER)
       const seen = new Set()
       const uses = new Map()
       const journeys = [...straight.values(), ...changing]
