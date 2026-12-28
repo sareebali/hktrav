@@ -8,6 +8,8 @@ const listeners = new Set()
 let watch = null
 let allowed = false
 let compassAt = 0
+let fromCourse = false
+let askedCompass = false
 let linger
 
 function publish(next) {
@@ -17,14 +19,38 @@ function publish(next) {
 
 const screenAngle = () => screen.orientation?.angle ?? window.orientation ?? 0
 
+const rad = Math.PI / 180
+
+// Where the phone points, flat or held up: the top edge and the back together, laid flat on the
+// ground. alpha alone is only right while the phone lies flat, and drifts once it is tilted.
+function facing({ alpha, beta = 0, gamma = 0 }) {
+  const [sa, ca] = [Math.sin(alpha * rad), Math.cos(alpha * rad)]
+  const [sb, cb] = [Math.sin(beta * rad), Math.cos(beta * rad)]
+  const [sg, cg] = [Math.sin(gamma * rad), Math.cos(gamma * rad)]
+  const east = -cb * sa - cg * sa * sb - ca * sg
+  const north = cb * ca + cg * ca * sb - sa * sg
+  return Math.atan2(east, north) / rad
+}
+
 function onTurn(event) {
   let heading
   if (event.webkitCompassHeading != null) heading = event.webkitCompassHeading
-  // Android counts alpha anticlockwise from north, and only absolute readings know where north is.
-  else if (event.absolute && event.alpha != null) heading = 360 - event.alpha
+  // Only absolute readings know where north is.
+  else if (event.absolute && event.alpha != null) heading = facing(event)
   else return
   compassAt = Date.now()
-  publish({ heading: (heading + screenAngle()) % 360 })
+  fromCourse = false
+  publish({ heading: (((heading + screenAngle()) % 360) + 360) % 360 })
+}
+
+// iPhones only hand over the compass from inside a tap, so when watching starts by itself the
+// first tap on the page asks.
+function askCompass() {
+  if (askedCompass) return
+  askedCompass = true
+  document.removeEventListener('touchend', askCompass, true)
+  document.removeEventListener('click', askCompass, true)
+  window.DeviceOrientationEvent?.requestPermission?.().catch(() => {})
 }
 
 function onFix({ coords }) {
@@ -34,7 +60,13 @@ function onFix({ coords }) {
   }
   // Without a compass, the direction of travel is the best guess, but only while moving.
   const moving = coords.speed > MOVING && Number.isFinite(coords.heading)
-  if (moving && Date.now() - compassAt > COMPASS_FRESH) next.heading = coords.heading
+  if (moving && Date.now() - compassAt > COMPASS_FRESH) {
+    next.heading = coords.heading
+    fromCourse = true
+  } else if (!moving && fromCourse) {
+    next.heading = null
+    fromCourse = false
+  }
   publish(next)
 }
 
@@ -56,6 +88,10 @@ function watchNow() {
   })
   window.addEventListener('deviceorientationabsolute', onTurn)
   window.addEventListener('deviceorientation', onTurn)
+  if (!askedCompass && window.DeviceOrientationEvent?.requestPermission) {
+    document.addEventListener('touchend', askCompass, true)
+    document.addEventListener('click', askCompass, true)
+  }
 }
 
 function stop() {
@@ -83,9 +119,8 @@ export function allow() {
   watchNow()
 }
 
-// Runs from a tap: iPhones only hand over the compass from inside one.
 export function start() {
-  window.DeviceOrientationEvent?.requestPermission?.().catch(() => {})
+  askCompass()
   if (state.error === 'denied') publish({ error: null })
   allow()
 }

@@ -90,6 +90,16 @@ test('reads the compass on iPhones and on Android', async () => {
   expect(live.read().heading).toBe(270)
 })
 
+test('reads the way you face when the phone is held up', async () => {
+  live.subscribe(() => {})
+  await settle()
+  // Held upright facing east, Android can report alpha 300 with gamma -30 instead of alpha 270.
+  turn({ type: 'deviceorientationabsolute', absolute: true, alpha: 300, beta: 90, gamma: -30 })
+  expect(live.read().heading).toBeCloseTo(90)
+  turn({ type: 'deviceorientationabsolute', absolute: true, alpha: 270, beta: 45, gamma: 0 })
+  expect(live.read().heading).toBeCloseTo(90)
+})
+
 test('ignores a compass that is not tied to north', async () => {
   live.subscribe(() => {})
   await settle()
@@ -102,8 +112,17 @@ test('uses the direction of travel when there is no compass', async () => {
   await settle()
   fix(22.3, 114.17, { heading: 45, speed: 1.4 })
   expect(live.read().heading).toBe(45)
+  // Once you stop, the old direction of travel says nothing about where you face.
   fix(22.3, 114.17, { heading: 90, speed: 0 })
-  expect(live.read().heading).toBe(45)
+  expect(live.read().heading).toBeNull()
+})
+
+test('keeps the compass when you stop moving', async () => {
+  live.subscribe(() => {})
+  await settle()
+  turn({ type: 'deviceorientation', webkitCompassHeading: 80 })
+  fix(22.3, 114.17, { heading: 90, speed: 0 })
+  expect(live.read().heading).toBe(80)
 })
 
 test('asks an iPhone for the compass when you tap', async () => {
@@ -112,6 +131,17 @@ test('asks an iPhone for the compass when you tap', async () => {
   permission.state = 'prompt'
   live.start()
   expect(requestPermission).toHaveBeenCalled()
+})
+
+test('asks an iPhone for the compass on the first tap when location started by itself', async () => {
+  const requestPermission = vi.fn(async () => 'granted')
+  window.DeviceOrientationEvent = { requestPermission }
+  live.subscribe(() => {})
+  await settle()
+  expect(requestPermission).not.toHaveBeenCalled()
+  document.body.dispatchEvent(new Event('touchend', { bubbles: true }))
+  document.body.dispatchEvent(new Event('click', { bubbles: true }))
+  expect(requestPermission).toHaveBeenCalledTimes(1)
 })
 
 test('says when location is turned off', async () => {
