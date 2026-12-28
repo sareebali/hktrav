@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import PlannerPage from './PlannerPage.jsx'
@@ -12,6 +12,7 @@ vi.mock('../components/MapView.jsx', () => ({
 }))
 beforeEach(() => {
   drawn.props = null
+  localStorage.clear()
 })
 
 const leg = (route, from, to, fare) => ({
@@ -136,7 +137,33 @@ test('lists journeys in the order given with their total time', async () => {
   ])
   await waitFor(() => expect(screen.getByText(/Next 1A/)).toHaveTextContent('5 min'))
   expect(screen.getByText('Fare not available')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Cheapest' })).not.toBeInTheDocument()
+})
+
+test('sorts by shortest time until you pick another order, and remembers it', async () => {
+  const fetch = serve()
+  show(ends)
+  await screen.findByText('37 min')
+  const sorts = screen.getByRole('group', { name: 'Sort by' })
+  expect(within(sorts).getByRole('button', { name: 'Shortest time' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(within(sorts).getByRole('button', { name: 'Most direct' })).toBeInTheDocument()
+  fireEvent.click(within(sorts).getByRole('button', { name: 'Cheapest' }))
+  await waitFor(() => expect(planCalls(fetch).at(-1)[0]).toMatch(/&sort=cheapest$/))
+  expect(within(sorts).getByRole('button', { name: 'Cheapest' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(JSON.parse(localStorage.getItem('planSort:v1'))).toBe('cheapest')
+})
+
+test('plans in the order picked last time', async () => {
+  localStorage.setItem('planSort:v1', JSON.stringify('direct'))
+  const fetch = serve()
+  show(ends)
+  await screen.findByText('37 min')
+  expect(planCalls(fetch)[0][0]).toMatch(/&sort=direct$/)
 })
 
 test('says plainly when the first bus has no time', async () => {

@@ -185,6 +185,10 @@ export default {
   'plan.time': 'Time',
   'plan.today': 'Today',
   'plan.tomorrow': 'Tomorrow',
+  'plan.sortBy': 'Sort by',
+  'plan.sortFastest': 'Shortest time',
+  'plan.sortDirect': 'Most direct',
+  'plan.sortCheapest': 'Cheapest',
 
   'journey.destination': 'your destination',
   'journey.walkTo': 'Walk {minutes} min to {name}',

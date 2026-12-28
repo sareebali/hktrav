@@ -1102,6 +1102,16 @@ section > h2 {
   gap: var(--space-2);
   padding: 0 var(--space-4) var(--space-3);
 }
+.plan-sort {
+  margin: 0 var(--space-4) var(--space-3);
+}
+.plan-sort button {
+  flex: auto;
+  padding: 0 var(--space-2);
+  white-space: nowrap;
+  font: inherit;
+  color: inherit;
+}
 .leave-pick {
   display: flex;
   gap: var(--space-2);

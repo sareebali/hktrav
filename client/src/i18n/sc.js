@@ -185,6 +185,10 @@ export default {
   'plan.time': '时间',
   'plan.today': '今天',
   'plan.tomorrow': '明天',
+  'plan.sortBy': '排序',
+  'plan.sortFastest': '最短时间',
+  'plan.sortDirect': '最直接',
+  'plan.sortCheapest': '最便宜',
 
   'journey.destination': '目的地',
   'journey.walkTo': '步行 {minutes} 分钟到{name}',

@@ -16,9 +16,16 @@ import { useLiveEtas } from '../hooks/useLiveEtas.js'
 import { useSavedPlaces } from '../hooks/useSavedPlaces.js'
 import { useWalks } from '../hooks/useWalks.js'
 import { PaneContext } from '../lib/pane.js'
+import { load, save } from '../lib/storage.js'
 import { t } from '../i18n/index.js'
 const GONE_BY = 60 * 60000
 const DAY = 24 * 3600000
+const SORT = 'planSort:v1'
+const SORTS = [
+  ['fastest', 'plan.sortFastest'],
+  ['direct', 'plan.sortDirect'],
+  ['cheapest', 'plan.sortCheapest'],
+]
 
 function readEnd(params, end) {
   const lat = Number(params.get(`${end}Lat`) || NaN)
@@ -45,13 +52,16 @@ export default function PlannerPage() {
   const pane = useContext(PaneContext)
 
   const now = useNow()
+  const [sort, setSort] = useState(() =>
+    load(SORT, 'fastest', (v) => SORTS.some(([value]) => value === v)),
+  )
   // A shared link can carry a time that has gone by; planning for it would only fail.
   const asked = Number(params.get('at')) || null
   const at = asked && asked > now - GONE_BY ? asked : null
   const round = (n) => Number(n.toFixed(4))
   const path =
     from && to
-      ? `/api/plan?fromLat=${round(from.lat)}&fromLng=${round(from.lng)}&toLat=${round(to.lat)}&toLng=${round(to.lng)}${at ? `&at=${at}` : ''}`
+      ? `/api/plan?fromLat=${round(from.lat)}&fromLng=${round(from.lng)}&toLat=${round(to.lat)}&toLng=${round(to.lng)}${at ? `&at=${at}` : ''}${sort === 'fastest' ? '' : `&sort=${sort}`}`
       : null
   const plan = useApi(path)
   const journeys = plan.data?.journeys
@@ -185,6 +195,23 @@ export default function PlannerPage() {
           )}
           {journeys && !journeys.length && !walkOnly && (
             <EmptyState>{at ? t('plan.noneAt') : t('plan.noneNow')}</EmptyState>
+          )}
+          {!walkOnly && (
+            <div className="segmented plan-sort" role="group" aria-label={t('plan.sortBy')}>
+              {SORTS.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={sort === value}
+                  onClick={() => {
+                    save(SORT, value)
+                    setSort(value)
+                  }}
+                >
+                  {t(label)}
+                </button>
+              ))}
+            </div>
           )}
           <StaleNotice live={live} />
           <ul className={live.stale ? 'rows is-stale' : 'rows'}>
