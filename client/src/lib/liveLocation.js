@@ -44,9 +44,9 @@ function onTurn(event) {
 }
 
 // iPhones only hand over the compass from inside a tap, so when watching starts by itself the
-// first tap on the page asks.
-function askCompass() {
-  if (askedCompass) return
+// first tap on a map asks, where your location is in front of you.
+function askCompass(event) {
+  if (askedCompass || (event && !event.target.closest?.('.map'))) return
   askedCompass = true
   document.removeEventListener('touchend', askCompass, true)
   document.removeEventListener('click', askCompass, true)

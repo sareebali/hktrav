@@ -133,15 +133,22 @@ test('asks an iPhone for the compass when you tap', async () => {
   expect(requestPermission).toHaveBeenCalled()
 })
 
-test('asks an iPhone for the compass on the first tap when location started by itself', async () => {
+test('asks an iPhone for the compass on the first tap on a map when location started by itself', async () => {
   const requestPermission = vi.fn(async () => 'granted')
   window.DeviceOrientationEvent = { requestPermission }
   live.subscribe(() => {})
   await settle()
-  expect(requestPermission).not.toHaveBeenCalled()
+  // A tap on a list next to the map says nothing about wanting the compass.
   document.body.dispatchEvent(new Event('touchend', { bubbles: true }))
-  document.body.dispatchEvent(new Event('click', { bubbles: true }))
+  expect(requestPermission).not.toHaveBeenCalled()
+  const map = document.createElement('div')
+  map.className = 'map'
+  map.append(document.createElement('canvas'))
+  document.body.append(map)
+  map.firstChild.dispatchEvent(new Event('touchend', { bubbles: true }))
+  map.firstChild.dispatchEvent(new Event('click', { bubbles: true }))
   expect(requestPermission).toHaveBeenCalledTimes(1)
+  map.remove()
 })
 
 test('says when location is turned off', async () => {
