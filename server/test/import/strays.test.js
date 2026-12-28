@@ -116,3 +116,34 @@ test('leaves country parks alone, which Overture calls parks but spread for kilo
   )
   expect(dropStrays([...pins, south, ...chinese])).toHaveLength(8)
 })
+
+test('drops a landmark pinned away from the small place its name is in, even alone', () => {
+  const real = [
+    park('Shek O Beach', 22.2292, 114.2511, { kind: 'beach', zh: '石澳泳灘 Shek O Beach' }),
+    park('Repulse Bay Beach', 22.236, 114.197, { kind: 'beach' }),
+    park('Tian Tan Big Buddha - Ngong Ping 360', 22.2558, 113.9035, {
+      kind: 'buddhist_place_of_worship',
+    }),
+    park('Ngong Ping 360', 22.2903, 113.9385, { kind: 'buddhist_place_of_worship' }),
+  ]
+  const strays = [
+    park('Shek O Beach', 22.3021, 114.173, { kind: 'beach' }),
+    park('', 22.4231, 114.2298, { kind: 'beach', zh: '石澳泳灘' }),
+    park('Repulse Bay Beach', 22.2659, 114.134, { kind: 'beach' }),
+    park('Big Buddha, Hong Kong', 22.3196, 114.1704, { kind: 'historic_site' }),
+    park('The Big Buddha - Ngong Ping', 22.3003, 114.1763, { kind: 'buddhist_place_of_worship' }),
+    park('', 22.2985, 114.1811, { kind: 'mountain', zh: '天壇大佛' }),
+  ]
+  expect(names(dropStrays([...real, ...strays]))).toEqual(names(real))
+})
+
+test('leaves shops named after a place alone, and the other Ngong Ping in Sai Kung', () => {
+  const kept = [
+    park('Repulse Bay Seafood', 22.31, 114.17, { kind: 'restaurant' }),
+    park('Ngong Ping, Sai Kung', 22.3908, 114.2528, { kind: 'mountain' }),
+    park('Shek O Country Park', 22.25, 114.235, { kind: 'park' }),
+    park('', 22.3912, 114.2527, { kind: 'mountain', zh: '馬鞍山昂坪平原' }),
+    park('23 Repulse Bay Road', 22.2607, 114.1923, { kind: 'historic_site' }),
+  ]
+  expect(dropStrays(kept)).toHaveLength(5)
+})

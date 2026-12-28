@@ -1,4 +1,4 @@
-import { landmarkName, outsideItsArea } from '../lib/areas.js'
+import { awayFromLocality, landmarkName, outsideItsArea } from '../lib/areas.js'
 
 // Overture holds many pins people dropped for a landmark from wherever they were: "Ocean Park"
 // in Sha Tin, Tsuen Wan and Tai Po. A landmark is in one place, and its own parts ("Ocean Park
@@ -23,6 +23,8 @@ const LANDMARKS = new Set([
   'stadium_arena',
   'zoo',
 ])
+// Kinds that are one spot, so a name tying them to a small place says where they must be.
+const PINNED = new Set([...LANDMARKS, 'buddhist_place_of_worship', 'mountain', 'public_fountain'])
 // Overture files country parks under parks, though they cover whole hillsides.
 const SPREAD = /country park|郊野公園/i
 const CROWD = 1500
@@ -105,8 +107,14 @@ function strays(key, group, { partsOf, byKey }) {
   return away
 }
 
+const misplaced = (p) =>
+  (p.name && outsideItsArea(p.name, p)) ||
+  (PINNED.has(p.kind) &&
+    ![p.name, p.zh].some((n) => n && SPREAD.test(n)) &&
+    [p.name, p.zh].some((n) => n && awayFromLocality(n, p)))
+
 export function dropStrays(places) {
-  const placed = places.filter((p) => !(p.name && outsideItsArea(p.name, p)))
+  const placed = places.filter((p) => !misplaced(p))
   const partsOf = byName(placed)
   const landmarks = placed.filter((p) => LANDMARKS.has(p.kind))
   const byKey = groups(landmarks)

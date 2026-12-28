@@ -38,3 +38,28 @@ export function outsideItsArea(name, { lat, lng }) {
   if (!box) return false
   return lat < box.lat[0] || lat > box.lat[1] || lng < box.lng[0] || lng > box.lng[1]
 }
+
+// Small places a landmark's name ties it to, drawn wide enough for everything that goes by the
+// name: Ngong Ping 360 starts down in Tung Chung. Only names that mean one place are here; there
+// are other Ngong Pings in Sai Kung and Ma On Shan, so Lantau's is known by its Buddha, its
+// monastery, its village or its cable car.
+const LOCALITIES = [
+  { name: /\bshek[\s-]?o\b|石澳/i, lat: [22.2, 22.26], lng: [114.225, 114.27] },
+  { name: /repulse bay|淺水灣|浅水湾/i, lat: [22.225, 22.255], lng: [114.18, 114.21] },
+  {
+    name: /big buddha|tian tan buddha|po lin|ngong ping (360|village)|天壇大佛|天坛大佛|寶蓮|宝莲|昂坪(360|市集|村)/i,
+    lat: [22.245, 22.295],
+    lng: [113.895, 113.95],
+  },
+]
+
+// True when a name ties a place to a small part of Hong Kong and the pin is outside it.
+// A street named after a place runs a long way from it.
+const STREET = /\b(road|rd|street|st|drive)\b|道|路|街/i
+
+export function awayFromLocality(name, { lat, lng }) {
+  if (STREET.test(name)) return false
+  const box = LOCALITIES.find((b) => b.name.test(name))
+  if (!box) return false
+  return lat < box.lat[0] || lat > box.lat[1] || lng < box.lng[0] || lng > box.lng[1]
+}

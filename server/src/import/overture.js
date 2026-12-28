@@ -14,7 +14,7 @@ const DEFAULT_SPOT = 10
 // Places a few metres off one of those spots were pinned the same way.
 const SPOT_SIZE = 0.0003
 // Raised whenever the rules above change, so a release already stored is read again.
-const RULES = 5
+const RULES = 6
 const LOCATED =
   /\d|\b(rd|road|st|street|ave|avenue|lane|drive|path|plaza|centre|center|building|house|tower|mansion|estate|court)\b/i
 
