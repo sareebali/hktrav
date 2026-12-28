@@ -12,7 +12,7 @@ function point(lat, lng) {
 }
 
 router.get('/', async (req, res) => {
-  const { fromLat, fromLng, toLat, toLng, at } = req.query
+  const { fromLat, fromLng, toLat, toLng, at, sort } = req.query
   const from = point(fromLat, fromLng)
   const to = point(toLat, toLng)
   const now = Date.now()
@@ -23,6 +23,6 @@ router.get('/', async (req, res) => {
     return res.status(400).json({ error: 'Invalid journey request' })
   }
   const planner = await req.app.locals.planner()
-  const found = planner.plan({ from, to, now: when })
+  const found = planner.plan({ from, to, now: when, sort })
   res.json(await localise(req.app.locals.db, found, langOf(req)))
 })

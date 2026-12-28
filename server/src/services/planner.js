@@ -26,6 +26,14 @@ const SHORT_RIDE = 800
 // Riding further from the destination than this, to change, is going the wrong way.
 const BACKTRACK = 300
 const CELL = 0.002
+// A journey whose fare is not known can't be called cheap, so it goes after the priced ones.
+const priced = (j) => j.fare ?? Infinity
+const ORDERS = {
+  fastest: (a, b) => a.minutes - b.minutes,
+  direct: (a, b) =>
+    a.legs.length - b.legs.length || a.walkMetres - b.walkMetres || a.minutes - b.minutes,
+  cheapest: (a, b) => priced(a) - priced(b) || a.minutes - b.minutes,
+}
 const RELOAD_AFTER = 6 * 3600 * 1000
 // Without the holiday calendar a holiday is planned as a working day, so it is asked for again soon.
 const RETRY_HOLIDAYS = 10 * 60 * 1000
@@ -298,7 +306,7 @@ export function buildPlanner(rows, variants, timetables = [], shapes = [], holid
   }
 
   return {
-    plan({ from, to, walkRadius = 400, now = Date.now() }) {
+    plan({ from, to, walkRadius = 400, now = Date.now(), sort }) {
       const apart = metresBetween(from, to)
       if (apart <= WALK_ONLY) {
         return {
@@ -317,7 +325,7 @@ export function buildPlanner(rows, variants, timetables = [], shapes = [], holid
       const seen = new Set()
       const uses = new Map()
       const journeys = [...straight.values(), ...changing]
-        .sort((a, b) => a.minutes - b.minutes)
+        .sort(Object.hasOwn(ORDERS, sort) ? ORDERS[sort] : ORDERS.fastest)
         .filter((j) => {
           const chain = j.legs.map((l) => l.route).join('>')
           if (seen.has(chain)) return false

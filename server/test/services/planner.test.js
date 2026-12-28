@@ -244,3 +244,22 @@ test('does not change buses by first riding away from the destination', () => {
   const away = wider(['KMB', 'N', ['t1', 't2']], ['CTB', 'M', ['t2', 't3']])
   expect(between(away, 't1', 't3').map(chain)).toEqual([])
 })
+
+test('puts the cheapest journey first when asked', () => {
+  const p = wider(['KMB', 'DEAR', ['s1', 's4'], 20])
+  const cheapest = p.plan({ from: at(places.s1), to: at(places.s4), sort: 'cheapest' }).journeys
+  expect(cheapest.map(chain)).toEqual([['X', 'Y'], ['DEAR']])
+})
+
+test('puts the journey with fewest changes first when asked, even if slower', () => {
+  const p = wider(['KMB', 'SLOW', ['s1', 'far', 's4']])
+  const ends = { from: at(places.s1), to: at(places.s4) }
+  expect(p.plan(ends).journeys.map(chain)[0]).toEqual(['X', 'Y'])
+  expect(p.plan({ ...ends, sort: 'direct' }).journeys.map(chain)[0]).toEqual(['SLOW'])
+})
+
+test('a journey with an unknown fare comes after the priced ones', () => {
+  const p = wider(['KMB', 'FREE?', ['s1', 's4'], null], ['KMB', 'DEAR', ['s1', 's4'], 20])
+  const cheapest = p.plan({ from: at(places.s1), to: at(places.s4), sort: 'cheapest' }).journeys
+  expect(cheapest.map(chain).at(-1)).toEqual(['FREE?'])
+})
