@@ -68,13 +68,19 @@ async function ourPlaces(db, text, near, lang) {
   const closest = near ? 'POW(lat - ?, 2) + POW((lng - ?) * 0.92, 2)' : '-confidence'
   // Someone reading Chinese may still type an English name, so both are looked at.
   const match = chinese ? '(squashed_zh LIKE ? OR squashed LIKE ?)' : 'squashed LIKE ?'
+  // "The Peak" is what someone typing "peak" means, and a landmark is pinned many times over,
+  // where a building that shares its name is pinned once. Pins are counted by English name,
+  // which is indexed.
+  const column = chinese ? 'squashed_zh' : 'squashed'
+  const exact = `${column} IN (?, ?)`
   const [rows] = await db.query(
     `SELECT name, name_zh, kind, address, address_zh, lat, lng,
        (SELECT COUNT(*) FROM places same
          WHERE same.squashed <> '' AND same.squashed = places.squashed) AS copies
      FROM places WHERE ${match}
-     ORDER BY ${chinese ? 'squashed_zh' : 'squashed'} = ? DESC,
-       ${chinese ? 'squashed_zh' : 'squashed'} LIKE ? DESC,
+     ORDER BY ${exact} DESC,
+       IF(${exact} AND squashed <> '', copies, 0) DESC,
+       ${column} LIKE ? DESC,
        (LOWER(${chinese ? 'COALESCE(name_zh, name)' : 'name'}) LIKE ? OR
         LOWER(${chinese ? 'COALESCE(name_zh, name)' : 'name'}) LIKE ?) DESC, ${closest}
      LIMIT ${OURS}`,
@@ -82,6 +88,9 @@ async function ourPlaces(db, text, near, lang) {
       ...(chinese ? [`%${like(squashed)}%`] : []),
       `%${like(squashed)}%`,
       squashed,
+      `the${squashed}`,
+      squashed,
+      `the${squashed}`,
       `${like(squashed)}%`,
       `${word}%`,
       `% ${word}%`,

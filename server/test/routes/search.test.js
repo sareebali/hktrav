@@ -446,3 +446,33 @@ test('puts a place named exactly what was typed before longer names that start w
   expect(body.places[0].name).toBe('浪花公園')
   await pool.query("DELETE FROM places WHERE id LIKE 'zx%'")
 })
+
+test('counts "The" as part of an exact name, and puts the one pinned most often first', async () => {
+  const row = (id, name, kind, lat, confidence) => [
+    id,
+    name,
+    name.toLowerCase().replace(/[^a-z0-9]/g, ''),
+    kind,
+    '',
+    lat,
+    114.16,
+    confidence,
+    null,
+    null,
+  ]
+  await pool.query(
+    'INSERT INTO places (id, name, squashed, kind, address, lat, lng, confidence, name_zh, squashed_zh) VALUES ?',
+    [
+      [
+        row('zp1', 'Summit', 'campus_building', 22.2767, 0.97),
+        row('zp2', 'Summit Florist', 'florist', 22.2768, 0.9),
+        row('zp3', 'The Summit', 'mountain', 22.2673, 0.77),
+        row('zp4', 'The Summit', 'mountain', 22.2674, 0.78),
+        row('zp5', '@the summit', 'travel_and_transportation', 22.2675, 0.77),
+      ],
+    ],
+  )
+  const { body } = await places('summit')
+  expect(names(body).slice(0, 2)).toEqual(['The Summit', 'Summit'])
+  await pool.query("DELETE FROM places WHERE id LIKE 'zp%'")
+})
